@@ -134,14 +134,14 @@ export class FxAccordionPanel extends FxElement {
         );
       });
     }
-    // Re-render quando atributos observados mudam OU quando filhos são
-    // adicionados/removidos (ex.: <fx-accordion-header> ou seu conteúdo).
+    // Re-render quando atributos observados mudam (para aria-expanded).
+    // Não observamos childList/subtree para evitar re-renders desnecessários
+    // quando o conteúdo do header muda dinamicamente (já que o headerHtml
+    // é injeta via innerHTML e o observer não precisa disso).
     this._mo = new MutationObserver(() => this.render());
     this._mo.observe(this, {
       attributes: true,
       attributeFilter: ['expanded', 'header', 'disabled'],
-      childList: true,
-      subtree: true,
     });
   }
 
