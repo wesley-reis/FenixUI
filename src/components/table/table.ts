@@ -499,7 +499,7 @@ export class FxTable extends FxElement {
 			const align = c.getAttribute("align") ?? "left";
 			return {
 				field: c.getAttribute("field") ?? "",
-				header: c.getAttribute("header") ?? c.getAttribute("field") ?? "",
+				header: c.getAttribute("header") ?? "",
 				sortable: c.hasAttribute("sortable"),
 				filterable: c.hasAttribute("filterable"),
 				align: ["left", "center", "right", "justify", "start", "end"].includes(align) ? align : "left",
@@ -707,7 +707,7 @@ export class FxTable extends FxElement {
 	private _shellKey = '';
 
 	protected override render(): void {
-		const cols = this.columns.filter((c) => c.field);
+		const cols = this.columns.filter((c) => c.field || c.template || c.directTemplate);
 		const { rows, total } = this.computeRows();
 		const paginated = this.hasAttr("pagination");
 		const pages = Math.max(1, Math.ceil(total / this.rowsPerPage));
@@ -734,25 +734,29 @@ export class FxTable extends FxElement {
 			: "";
 
 		const headHtml = cols
+			.filter((c) => c.header)
 			.map((c) => {
 				const isSorted = this.sortField === c.field;
 				const ind = isSorted
 					? this.sortDir === 1
-						? "▲"
-						: "▼"
+						? "\u25B2"
+						: "\u25BC"
 					: c.sortable
-						? "⇅"
+						? "\u21C5"
 						: "";
 				const activeClass = isSorted ? "active" : "";
 				return `<th part="header" class="${c.sortable ? "sortable" : ""}" style="text-align:${c.align}" data-field="${esc(c.field)}">${esc(c.header)}${ind ? `<span class="sort-ind ${activeClass}">${ind}</span>` : ""}</th>`;
 			})
 			.join("");
 
-		const filterRow = cols.some((c) => c.filterable)
-			? `<tr class="filter-row">${cols.map((c) => `<th style="text-align:${c.align}">${c.filterable ? `<input class="filter" autocomplete="off" data-field="${esc(c.field)}" placeholder="${esc("Filtrar…")}" value="${esc(this.filters[c.field] ?? "")}">` : ""}</th>`).join("")}</tr>`
+		const hasHeader = cols.some((c) => c.header);
+
+		const filterRow = hasHeader && cols.some((c) => c.filterable)
+			? `<tr class="filter-row">${cols.filter((c) => c.filterable).map((c) => `<th style="text-align:${c.align}">${c.filterable ? `<input class="filter" autocomplete="off" data-field="${esc(c.field)}" placeholder="${esc("Filtrar…")}" value="${esc(this.filters[c.field] ?? "")}">` : ""}</th>`).join("")}</tr>`
 			: "";
 
-		const bodyHtml = rows.length
+
+const bodyHtml = rows.length
 			? rows
 					.map(
 						(row, i) =>
@@ -830,7 +834,7 @@ export class FxTable extends FxElement {
         <div class="table-wrap">
           <div class="scroll">
             <table part="table">
-              <thead><tr>${headHtml}</tr>${filterRow}</thead>
+              ${hasHeader ? `<thead><tr>${headHtml}</tr>${filterRow}</thead>` : ""}
               <tbody>${bodyHtml}</tbody>
             </table>
           </div>

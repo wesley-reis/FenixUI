@@ -53,6 +53,7 @@ export const fenixComponentMap: Record<string, string> = {
   'fx-knob': '@wrrdev/fenix-ui/knob',
   'fx-accordion': '@wrrdev/fenix-ui/accordion',
   'fx-accordion-panel': '@wrrdev/fenix-ui/accordion',
+  'fx-accordion-header': '@wrrdev/fenix-ui/accordion',
   'fx-orderlist': '@wrrdev/fenix-ui/orderlist',
   'fx-picklist': '@wrrdev/fenix-ui/picklist',
   'fx-column': '@wrrdev/fenix-ui/table',

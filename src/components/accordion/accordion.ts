@@ -134,9 +134,15 @@ export class FxAccordionPanel extends FxElement {
         );
       });
     }
-    // Re-render quando o atributo expanded muda (para aria-expanded).
+    // Re-render quando atributos observados mudam OU quando filhos são
+    // adicionados/removidos (ex.: <fx-accordion-header> ou seu conteúdo).
     this._mo = new MutationObserver(() => this.render());
-    this._mo.observe(this, { attributes: true, attributeFilter: ['expanded', 'header', 'disabled'] });
+    this._mo.observe(this, {
+      attributes: true,
+      attributeFilter: ['expanded', 'header', 'disabled'],
+      childList: true,
+      subtree: true,
+    });
   }
 
   protected override disconnectedCallback(): void {
@@ -149,14 +155,20 @@ export class FxAccordionPanel extends FxElement {
   private _clickListenerAttached = false;
 
   protected override render(): void {
+    // Se há um <fx-accordion-header> no light DOM, injeta seu HTML (não escapado)
+    // no cabeçalho, permitindo badges, botões, ícones etc. Sem ele, mantém o
+    // slot "header" com fallback de esc(this.header) (texto simples).
+    const headerEl = this.querySelector<HTMLElement>('fx-accordion-header');
+    const headerHtml = headerEl
+      ? headerEl.innerHTML
+      : `<slot name="header">${esc(this.header)}</slot>`;
+
     this.setTemplate(`
       <div class="panel" part="panel">
         <button type="button" class="header" part="header" role="button"
           aria-expanded="${this.expanded}"
           ${this.disabled ? 'aria-disabled="true"' : ''}>
-          <span class="header-text" part="header-text">
-            <slot name="header">${esc(this.header)}</slot>
-          </span>
+          <span class="header-text" part="header-text">${headerHtml}</span>
           <span class="chevron" part="chevron" aria-hidden="true">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
               stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
