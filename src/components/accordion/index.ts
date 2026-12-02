@@ -1,5 +1,5 @@
 import { defineFxAccordion, defineFxAccordionPanel } from './accordion';
-import { FxAccordionHeader, defineFxAccordionHeader } from './accordion-header';
+import { defineFxAccordionHeader } from './accordion-header';
 
 // Reexporta as classes para uso programático (ex.: instanceof, herança).
 export { FxAccordion, FxAccordionPanel } from './accordion';
