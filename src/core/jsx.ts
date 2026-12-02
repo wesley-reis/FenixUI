@@ -568,6 +568,7 @@ export interface FxAccordionPanelProps extends FxElementProps, FxEventHandlers<'
   value?: string;
   header?: string;
 }
+export interface FxAccordionHeaderProps extends FxElementProps {}
 export interface FxOrderListProps extends FxElementProps, FxEventHandlers<'fx-orderlist'> {
   data?: string;
   /**
@@ -742,6 +743,7 @@ export interface FxJsxIntrinsicElements {
   'fx-knob': FxKnobProps;
   'fx-accordion': FxAccordionProps;
   'fx-accordion-panel': FxAccordionPanelProps;
+  'fx-accordion-header': FxAccordionHeaderProps;
   'fx-orderlist': FxOrderListProps;
   'fx-picklist': FxPickListProps;
 }

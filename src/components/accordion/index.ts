@@ -1,4 +1,5 @@
 import { defineFxAccordion, defineFxAccordionPanel } from './accordion';
+import { defineFxAccordionHeader } from './accordion-header';
 
 // Reexporta as classes para uso programático (ex.: instanceof, herança).
 export { FxAccordion, FxAccordionPanel } from './accordion';
@@ -7,3 +8,4 @@ export { FxAccordion, FxAccordionPanel } from './accordion';
 // para que os componentes sejam definidos no CustomElementRegistry.
 defineFxAccordion();
 defineFxAccordionPanel();
+defineFxAccordionHeader();

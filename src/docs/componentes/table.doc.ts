@@ -150,7 +150,9 @@ export const tableDoc: ComponentDoc = {
 				.join("")}</div>`,
 			`<h4>Somente bordas de topo e base (no-borders-x)</h4><fx-table data="${small}" pagination rows="3" no-borders-x>${cols}</fx-table>`,
 			`<h4>Bordas retas + sem laterais + paginação (combinação)</h4><fx-table data="${small}" pagination rows="3" rounded="none" no-borders-x>${cols}</fx-table>`,
-		].join("");
+			`<h4>Coluna sem header (sem texto no cabeçalho)</h4><fx-table data="${small}"><fx-column field="nome"></fx-column><fx-column field="cargo" header="Cargo"></fx-column></fx-table>`,
+		`<h4>Coluna sem field (apenas template com row)</h4><fx-table data="${small}"><fx-column><fx-cell>{{ row.nome }} - {{ row.cargo }}</fx-cell></fx-column></fx-table>`,
+	].join("");
 	},
 	controls: [
 		{ kind: "toggle", attr: "pagination", label: "Paginação", on: true },

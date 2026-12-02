@@ -9,7 +9,7 @@ export const accordionDoc: ComponentDoc = {
 	tag: "fx-accordion",
 	title: "Accordion",
 	group: "Navegação",
-	lead: "Conjunto de painéis expansíveis no estilo PrimeVue. No modo padrão, abrir um painel fecha os outros; com o atributo `multiple`, vários painéis podem ficar abertos ao mesmo tempo.",
+	lead: "Conjunto de painéis expansíveis no estilo PrimeVue. No modo padrão, abrir um painel fecha os outros; com o atributo `multiple`, vários painéis podem ficar abertos ao mesmo tempo. O título de cada painel usa o atributo `header` (texto simples) ou, para HTML livre (badges, botões, ícones…), o elemento `<fx-accordion-header>` como filho direto do <fx-accordion-panel>.",
 	imports: [
 		'import { defineFxAccordion, defineFxAccordionPanel } from "@wrrdev/fenix-ui/accordion";',
 		"defineFxAccordion();",
@@ -44,6 +44,8 @@ export const accordionDoc: ComponentDoc = {
 					<fx-accordion-panel value="m3" header="Painel C" disabled>Painel desabilitado.</fx-accordion-panel>
 				</fx-accordion>
 			</div>
+			<h4>Header personalizado com HTML (fx-accordion-header)</h4>
+			<fx-accordion style="max-width:640px"><fx-accordion-panel value="h1"><fx-accordion-header><div style="display:flex;align-items:center;gap:10px"><strong style="font-size:14px">Pedido #1234</strong><span style="background:#f59e0b;color:#fff;padding:2px 8px;border-radius:12px;font-size:11px">Novo</span></div></fx-accordion-header>Conteúdo do painel com cabeçalho personalizado.</fx-accordion-panel><fx-accordion-panel value="h2"><fx-accordion-header><div style="display:flex;align-items:center;gap:10px"><span style="background:#ef4444;color:#fff;padding:2px 8px;border-radius:12px;font-size:11px">Urgente</span><span style="flex:1"></span><button type="button" style="padding:4px 10px;border:1px solid var(--fx-border-default);border-radius:4px;background:var(--fx-surface-background);cursor:pointer">Abrir</button></div></fx-accordion-header>Conteúdo do segundo painel.</fx-accordion-panel></fx-accordion>
 		</div>`,
 	controls: [
 		{
