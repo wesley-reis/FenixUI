@@ -22,7 +22,7 @@ import { defineElement } from '../../core/define';
 export class FxAccordionHeader extends FxElement {
   static override styles = css`
     :host {
-      display: contents;
+      display: none; /* Escondido: o conteúdo é injetado pelo painel via innerHTML */
       width: 100%;
     }
   `;
