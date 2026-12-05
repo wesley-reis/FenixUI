@@ -59,10 +59,19 @@ describe('fx-cell — contrato de escape por framework', () => {
     expect(el.shadowRoot!.querySelectorAll('td')[1].textContent).toBe('R$ 1.234,5');
   });
 
-  it('o texto-fonte do fx-cell nunca é exibido (a tabela não usa slot)', () => {
+  it('o texto-fonte do fx-cell nunca é exibido (só slots nomeados por célula)', () => {
     const el = mount(withCell('R$ {{ value | number }}'), ROWS);
-    expect(el.shadowRoot!.querySelector('slot')).toBeNull();
+    // A tabela projeta APENAS slots nomeados por célula (r{linha}c{coluna});
+    // não existe slot default que exibiria o light DOM inteiro — por isso o
+    // conteúdo-fonte do fx-cell (o texto cru) nunca aparece.
+    const slots = [...el.shadowRoot!.querySelectorAll('slot')];
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots.every((s) => s.hasAttribute('name') && /^r\d+c\d+$/.test(s.getAttribute('name')!))).toBe(true);
     expect(el.querySelector('fx-cell')!.textContent).toBe('R$ {{ value | number }}');
+    // O HTML avaliado vai para um placeholder no light DOM (CSS do documento
+    // aplica) e é projetado no td via o slot nomeado.
+    const out = el.querySelector('[data-fx-cell-out]')!;
+    expect(out.textContent).toBe('R$ 1.234,5');
   });
 
   it('fx-cell fora do fx-table é inerte: não renderiza nada nem quebra', () => {

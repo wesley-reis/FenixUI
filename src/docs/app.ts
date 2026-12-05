@@ -79,6 +79,18 @@ function initDataComponents(container: HTMLElement): void {
         (el as any).data = data;
       } catch { /* ignora parse inválido */ }
     }
+    // Ações declarativas (data-action → fx-table-action): dá feedback ao
+    // clique nos exemplos da doc, atualizando o log logo abaixo da tabela.
+    const log = el.nextElementSibling;
+    if (log && log.classList.contains('fx-action-log')) {
+      el.addEventListener('fx-table-action', (e) => {
+        const d = (e as CustomEvent).detail;
+        log.innerHTML =
+          `*Última ação: <code>${esc(String(d.action))}</code> — linha ${Number(d.index) + 1} ` +
+          `(<b>${esc(String(d.row?.nome ?? ''))}</b>). No seu app, o handler ` +
+          `<code>@fx-table-action</code> recebe <code>{ action, row, index }</code> e chama o método.`;
+      });
+    }
   });
 
   // PickList - re-inicializa com dados dos atributos 'source' e 'target'

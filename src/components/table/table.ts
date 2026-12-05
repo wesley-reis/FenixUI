@@ -24,8 +24,10 @@ import "../select";
  *   <template> é reservada — o Vue 3 a transforma em bloco do compilador e o
  *   React gerencia os filhos, então o innerHTML chega vazio. <fx-cell> é uma
  *   tag própria, sem significado especial para nenhum framework. A forma
- *   antiga com <template> continua funcionando (compatibilidade) e há ainda
- *   a opção `template="#id"` apontando para um <template> externo.
+ *   antiga com <template> DENTRO da coluna continua funcionando por
+ *   compatibilidade (HTML puro). O padrão `template="#id"` (template solto no
+ *   documento referenciado por id) foi REMOVIDO — todo template vive dentro
+ *   da própria tabela.
  *
  * ⚠️ REGRA DO v-pre (Vue) — o conteúdo do <fx-cell> é TEXTO CRU:
  *   {{ }} é avaliado pelo motor de expressões do <fx-table> (./expr.ts) e
@@ -48,7 +50,7 @@ import "../select";
  *     <input data-search-fields="nome,cargo" placeholder="Buscar…">
  *     <button>Nova ação</button>
  *   </fx-toolbar>
- *   (legado ainda aceito: <template slot="toolbar">…</template>)
+ *   (legado ainda aceito, DENTRO da tabela: <template slot="toolbar">…</template>)
  *
  * Dados: propriedade `data` (array de objetos) ou atributo `data` (JSON).
  *
@@ -56,7 +58,22 @@ import "../select";
  * striped, hover, empty-message, lazy, total, loading, loading-message,
  * sort-field, sort-order, rounded (none|sm|md|lg, padrão md; `radius` é alias),
  * no-borders-x (remove apenas as bordas laterais, mantendo topo e base).
- * Eventos: fx-table-page-change, fx-table-sort-change, fx-table-row-click, fx-table-filter-change (todos composed).
+ * Eventos: fx-table-page-change, fx-table-sort-change, fx-table-row-click,
+ * fx-table-filter-change, fx-table-action (todos composed).
+ *
+ * Ações declarativas nas células (HTML personalizado): o conteúdo do
+ * <fx-cell> é texto cru re-criado dentro do shadow root, então listeners do
+ * framework (@click do Vue) NÃO se aplicam a ele. Para botões/comandos use o
+ * atributo `data-action`, que o <fx-table> delega e re-emite como
+ * `fx-table-action` com { action, row, index } — o método do app é chamado
+ * pelo handler do evento:
+ *
+ *   <fx-cell v-pre><button data-action="editar">Editar</button></fx-cell>
+ *   <fx-table @fx-table-action="onAction">  (Vue)
+ *
+ * O HTML avaliado de cada célula é escrito num nó de LIGHT DOM (span
+ * data-fx-cell-out) projetado no <td> via <slot>: por isso o CSS do documento
+ * (Tailwind) atinge o conteúdo da célula.
  */
 export class FxTable extends FxElement {
 	static override styles = css`
@@ -387,7 +404,6 @@ export class FxTable extends FxElement {
 			"rows-options",
 			"striped",
 			"hover",
-			"toolbar",
 			"empty-message",
 			"pagination-position",
 			"lazy",
@@ -412,6 +428,19 @@ export class FxTable extends FxElement {
 	private _columnObserver?: MutationObserver;
 	/** Inputs da toolbar slotted já receberam listener (não recria a cada render). */
 	private _boundToolbarInputs = new WeakSet<HTMLInputElement>();
+	/** Linhas visíveis do último render (resolvem o `row` do row-click/action). */
+	private _viewRows: Record<string, unknown>[] = [];
+	/**
+	 * Placeholders de célula no light DOM (Fase slots): slotName → elemento.
+	 * O HTML avaliado é injetado NESTES nós (light DOM), então o CSS do
+	 * documento (Tailwind) atinge o conteúdo — o <slot> do <td> apenas
+	 * projeta o nó para dentro da célula.
+	 */
+	private _cellOuts = new Map<string, HTMLElement>();
+	/** Delegação de clique (row-click + fx-table-action) já anexada ao host. */
+	private _clickBound = false;
+	/** Último HTML escrito em cada placeholder (evita reescrita idêntica). */
+	private _cellOutHtml = new WeakMap<HTMLElement, string>();
 
 	get data(): Record<string, unknown>[] {
 		return this._data;
@@ -514,64 +543,37 @@ export class FxTable extends FxElement {
 	 *
 	 * 1. `<fx-cell>` — **recomendado**. Tag própria, sem significado especial
 	 *    para Vue/React/Angular/Svelte: nenhum framework a intercepta, então o
-	 *    `innerHTML` sempre chega intacto ao componente. O light DOM do
-	 *    `<fx-table>` não é exibido (a tabela não usa `<slot>`), então o
-	 *    conteúdo-fonte nunca aparece na tela.
+	 *    `innerHTML` sempre chega intacto ao componente. O conteúdo-fonte fica
+	 *    no light DOM da tabela (invisível); o que o usuário vê é o HTML
+	 *    avaliado, escrito no placeholder `span[data-fx-cell-out]` e projetado
+	 *    no `<td>` via `<slot>` nomeado.
 	 *
 	 *    ⚠️ O conteúdo é TEXTO CRU para o motor de expressões: o `{{ }}` NÃO é
 	 *    interpretado pelo framework hospedeiro. Cada um precisa neutralizar a
 	 *    própria sintaxe antes (ver o cabeçalho do arquivo): `v-pre` no Vue,
 	 *    `{'{{ }}'}` no JSX, `ngNonBindable` no Angular, string/entidades no
 	 *    Svelte. Sem isso o template não chega ao `renderCell`.
-	 * 2. `template="#id"` (ou `template="id"`) — aponta para um `<template>`
-	 *    declarado **fora** da tabela, útil em React/Angular, onde é mais
-	 *    simples manter o markup num único lugar.
-	 * 3. `<template>` dentro da coluna — forma **legada**, mantida por
-	 *    compatibilidade. Em Vue 3 ela vira um bloco do compilador e em React os
-	 *    filhos são gerenciados pelo framework; nos dois casos o `innerHTML`
-	 *    chega vazio e a célula não renderiza. Prefira `<fx-cell>`.
+	 * 2. `<template>` dentro da coluna — forma **legada**, mantida por
+	 *    compatibilidade (HTML puro). Em Vue 3 ela vira um bloco do compilador
+	 *    e em React os filhos são gerenciados pelo framework; nos dois casos o
+	 *    `innerHTML` chega vazio e a célula não renderiza. Prefira `<fx-cell>`.
+	 *
+	 * O padrão `template="#id"` (template solto no documento referenciado por
+	 * id) foi REMOVIDO: o atributo é ignorado e todo template de célula vive
+	 * dentro da própria tabela.
 	 */
 	private _resolveCellTemplate(c: Element): HTMLElement | null {
 		const cell = c.querySelector<HTMLElement>(":scope > fx-cell");
 		if (cell) return cell;
-		const ref = c.getAttribute("template");
-		if (ref) {
-			const alvo = this._resolveRef(ref);
-			if (alvo) return alvo;
-		}
 		return c.querySelector<HTMLElement>("template");
 	}
 
 	private get toolbarTemplate(): HTMLElement | null {
-		// Mesma lógica da célula: `<fx-toolbar>` > `toolbar="#id"` > legado.
+		// `<fx-toolbar>` (projeção via slot, listeners preservados) > legado
+		// `<template slot="toolbar">` (DENTRO da tabela, por clone de innerHTML).
 		const bar = this.querySelector<HTMLElement>(":scope > fx-toolbar");
 		if (bar) return bar;
-		const ref = this.getAttr("toolbar");
-		if (ref) {
-			const alvo = this._resolveRef(ref);
-			if (alvo) return alvo;
-		}
 		return this.querySelector<HTMLElement>('template[slot="toolbar"]');
-	}
-
-	/**
-	 * Resolve `ref` para um elemento: `#id`/`id` ⇒ `getElementById` no
-	 * documento; qualquer outro valor é tratado como seletor CSS relativo à
-	 * própria tabela. Valores inválidos devolvem `null` (sem exceção).
-	 */
-	private _resolveRef(ref: string): HTMLElement | null {
-		const valor = ref.trim();
-		if (!valor) return null;
-		const doc = this.ownerDocument;
-		if (valor.startsWith('#')) return doc?.getElementById(valor.slice(1)) ?? null;
-		if (/^[.#[>]/.test(valor)) {
-			try {
-				return this.querySelector<HTMLElement>(valor);
-			} catch {
-				return null; // seletor inválido — degrada para o próximo fallback
-			}
-		}
-		return doc?.getElementById(valor) ?? null;
 	}
 
 	protected override connectedCallback(): void {
@@ -581,19 +583,38 @@ export class FxTable extends FxElement {
 		// app não importou `@wrrdev/fenix-ui/icons` (idempotente).
 		loadFenixIconsFont();
 		super.connectedCallback();
-		this._columnObserver = new MutationObserver(() => this.render());
+		this._bindClickDelegation();
+		this._columnObserver = new MutationObserver((muts) => {
+			// Mutações feitas pelos próprios placeholders de célula
+			// (data-fx-cell-out) são bookkeeping do render: ignorar para não
+			// entrar em loop. Mutações de atributo são as colunas observadas.
+			const externa = muts.some((m) => {
+				if (m.type !== "childList") return true;
+				if (m.target instanceof Element && m.target.hasAttribute("data-fx-cell-out")) return false;
+				const nodes = [...m.addedNodes, ...m.removedNodes];
+				if (!nodes.length) return true;
+				return nodes.some(
+					(n) => !(n instanceof Element && n.hasAttribute("data-fx-cell-out")),
+				);
+			});
+			if (externa) this.render();
+		});
 		this._columnObserver.observe(this, {
 			childList: true,
 			subtree: true,
 			// Colunas com header/field/align/sortable/filterable alterados
 			// em runtime também precisam re-renderizar.
 			attributes: true,
-			attributeFilter: ["header", "field", "align", "sortable", "filterable", "template"],
+			attributeFilter: ["header", "field", "align", "sortable", "filterable"],
 		});
 	}
 
 	protected override disconnectedCallback(): void {
 		this._columnObserver?.disconnect();
+		// Placeholders de célula são bookkeeping do render: removê-los evita
+		// duplicidade quando a tabela sai e volta do DOM.
+		this._cellOuts.forEach((el) => el.remove());
+		this._cellOuts.clear();
 		super.disconnectedCallback();
 	}
 
@@ -683,19 +704,6 @@ export class FxTable extends FxElement {
 			.filter(Boolean);
 	}
 
-	private cellHtml(
-		col: {
-			field: string;
-			template?: HTMLElement;
-			directTemplate?: string;
-		},
-		row: Record<string, unknown>,
-	): string {
-		const template = col.template?.innerHTML ?? col.directTemplate;
-		if (template) return renderCell(template, row, col.field);
-		return esc(String(row[col.field] ?? ""));
-	}
-
 	/**
 	 * Assinatura da "casca" da tabela: tudo que NÃO depende das linhas
 	 * (colunas, toolbar, filtros, paginação, loading).
@@ -709,14 +717,16 @@ export class FxTable extends FxElement {
 	protected override render(): void {
 		const cols = this.columns.filter((c) => c.field || c.template || c.directTemplate);
 		const { rows, total } = this.computeRows();
+		// As linhas visíveis resolvem o `detail.row` do row-click e do action.
+		this._viewRows = rows;
 		const paginated = this.hasAttr("pagination");
 		const pages = Math.max(1, Math.ceil(total / this.rowsPerPage));
 		if (this.page >= pages) this.page = pages - 1;
 
 		const toolbar = this.toolbarTemplate;
 		// <fx-toolbar> usa <slot>: os nós continuam no light DOM e os
-		// listeners do framework (@click, v-model) sobrevivem. As formas
-		// legadas (template/toolbar="#id") seguem por clone de innerHTML.
+		// listeners do framework (@click, v-model) sobrevivem. A forma legada
+		// (<template slot="toolbar">, dentro da tabela) segue por clone.
 		const toolbarSlotted = toolbar?.localName === "fx-toolbar";
 		const toolbarHasContent = Boolean(
 			toolbar &&
@@ -756,12 +766,39 @@ export class FxTable extends FxElement {
 			: "";
 
 
-const bodyHtml = rows.length
+		/**
+		 * Células com template usam SLOT + placeholder no light DOM:
+		 *
+		 * - O <td> contém `<slot name="r{i}c{j}">` com o HTML já avaliado como
+		 *   FALLBACK (mesmo conteúdo do placeholder — se ele ainda não existir,
+		 *   a célula sai idêntica).
+		 * - O HTML avaliado é escrito num <span data-fx-cell-out> no LIGHT DOM
+		 *   da tabela, atribuído ao slot. Por ser um nó de light DOM projetado,
+		 *   ele recebe o CSS do DOCUMENTO (Tailwind etc.) — era isso que o
+		 *   innerHTML direto no shadow root não conseguia.
+		 *
+		 * O `{{ }}` continua sendo avaliado pelo motor da tabela (expr.ts), e
+		 * os elementos continuam clones (listeners do framework não se aplicam
+		 * a eles): ações declarativas usam `data-action` → `fx-table-action`.
+		 */
+		const cellOuts = new Map<string, string>();
+		const bodyHtml = rows.length
 			? rows
-					.map(
-						(row, i) =>
-							`<tr part="row" data-index="${i}">${cols.map((c) => `<td part="cell" style="text-align:${c.align}">${this.cellHtml(c, row)}</td>`).join("")}</tr>`,
-					)
+					.map((row, i) => {
+						const tds = cols
+							.map((c, j) => {
+								const tpl = c.template?.innerHTML ?? c.directTemplate;
+								if (!tpl) {
+									return `<td part="cell" style="text-align:${c.align}">${esc(String(row[c.field] ?? ""))}</td>`;
+								}
+								const html = renderCell(tpl, row, c.field);
+								const slotName = `r${i}c${j}`;
+								cellOuts.set(slotName, html);
+								return `<td part="cell" style="text-align:${c.align}"><slot name="${slotName}">${html}</slot></td>`;
+							})
+							.join("");
+						return `<tr part="row" data-index="${i}">${tds}</tr>`;
+					})
 					.join("")
 			: `<tr><td class="empty" colspan="${cols.length || 1}">${esc(this.getAttr("empty-message", "Nenhum registro encontrado"))}</td></tr>`;
 
@@ -818,7 +855,7 @@ const bodyHtml = rows.length
 			const tbody = this.root.querySelector("tbody");
 			if (tbody) {
 				tbody.innerHTML = bodyHtml;
-				this._bindRowClicks(rows);
+				this._syncCellOuts(cellOuts);
 				// A toolbar slotted vive no light DOM: mesmo no caminho rápido
 				// pode ter recebido um input novo do framework.
 				this._bindSlottedToolbarSearch(toolbar);
@@ -948,35 +985,120 @@ const bodyHtml = rows.length
 				this.render();
 			});
 
-		// Clique na linha.
-		this._bindRowClicks(rows);
+		// Clique na linha + ações declarativas: delegação única no host
+		// (instalada no connectedCallback), sem rebinding por render.
+		this._syncCellOuts(cellOuts);
 
 		this._restoreToolbarSearch();
 	}
 
 	/**
-	 * Liga o clique das linhas ao evento `row-click`.
+	 * Delegação ÚNICA de clique no host (anexada uma vez), cobrindo:
 	 *
-	 * Extraído do render para ser reaproveitado no caminho rápido (troca só do
-	 * <tbody>): os <tr> são novos, então precisam ser rebound.
+	 * 1. **`fx-table-action`** — o clique atingiu um elemento com `data-action`
+	 *    dentro do HTML personalizado de uma célula (`<fx-cell>`). Como o
+	 *    conteúdo da célula é texto cru re-criado no shadow root, listeners do
+	 *    framework (`@click` do Vue) não se aplicam a ele: a ação é declarativa
+	 *    e o app trata o evento namespaced. `detail: { action, row, index }`.
+	 * 2. **`fx-table-row-click`** — clique numa linha (`tr[data-index]`) que
+	 *    NÃO seja uma ação declarativa (o botão da célula não dispara
+	 *    row-click).
+	 *
+	 * A escuta fica no host (e não por `<tr>`): sobrevive às trocas de
+	 * `<tbody>` do caminho rápido sem rebinding e funciona tanto para cliques
+	 * no shadow tree quanto para os elementos slotted dos placeholders
+	 * (o evento cruza o slot na flattened tree dos navegadores).
 	 */
-	private _bindRowClicks(rows: Record<string, unknown>[]): void {
-		this.root
-			.querySelectorAll<HTMLTableRowElement>("tbody tr[data-index]")
-			.forEach((tr) => {
-				tr.addEventListener("click", () => {
-					this.dispatchEvent(
-						new CustomEvent(FX_EVENT.tableRowClick, {
-							bubbles: true,
-							composed: true,
-							detail: {
-								row: rows[Number(tr.dataset.index)],
-								index: Number(tr.dataset.index),
-							},
-						}),
-					);
-				});
-			});
+	private _bindClickDelegation(): void {
+		if (this._clickBound) return;
+		this._clickBound = true;
+		this.addEventListener("click", (e) => {
+			const path = e.composedPath();
+			if (this._dispatchActionFromPath(path)) return;
+			this._dispatchRowClickFromPath(path);
+		});
+	}
+
+	/**
+	 * Se o caminho do clique contém um `[data-action]`, emite
+	 * `fx-table-action` ({ action, row, index }) e devolve `true` — o chamador
+	 * NÃO deve emitir row-click. Separdo do listener para ser testável: a
+	 * flattened tree completa (com o <tr>) só existe nos navegadores.
+	 */
+	private _dispatchActionFromPath(path: EventTarget[]): boolean {
+		const isDataAction = (n: EventTarget | null): n is HTMLElement =>
+			n instanceof HTMLElement && n.hasAttribute("data-action");
+		const trigger = path.find(isDataAction);
+		if (!trigger) return false;
+		const tr = path.find(
+			(n): n is HTMLTableRowElement =>
+				n instanceof HTMLTableRowElement && n.dataset.index !== undefined,
+		);
+		const index = tr ? Number(tr.dataset.index) : null;
+		this.dispatchEvent(
+			new CustomEvent(FX_EVENT.tableAction, {
+				bubbles: true,
+				composed: true,
+				detail: {
+					action: trigger.getAttribute("data-action") ?? "",
+					row: index != null ? (this._viewRows[index] ?? null) : null,
+					index,
+				},
+			}),
+		);
+		return true;
+	}
+
+	/** Emite `fx-table-row-click` se o caminho do clique contém uma linha. */
+	private _dispatchRowClickFromPath(path: EventTarget[]): void {
+		const tr = path.find(
+			(n): n is HTMLTableRowElement =>
+				n instanceof HTMLTableRowElement && n.dataset.index !== undefined,
+		);
+		if (!tr) return;
+		const index = Number(tr.dataset.index);
+		const row = this._viewRows[index];
+		if (!row) return;
+		this.dispatchEvent(
+			new CustomEvent(FX_EVENT.tableRowClick, {
+				bubbles: true,
+				composed: true,
+				detail: { row, index },
+			}),
+		);
+	}
+
+	/**
+	 * Sincroniza os placeholders de célula no light DOM com o HTML avaliado
+	 * deste render. Nós novos são criados (slot + data-fx-cell-out +
+	 * display:contents para não criar caixa própria); conteúdo igual não é
+	 * reescrito (evita mutação → observer → render redundante); sobras são
+	 * removidas.
+	 */
+	private _syncCellOuts(htmls: Map<string, string>): void {
+		const doc = this.ownerDocument ?? document;
+		for (const [name, html] of htmls) {
+			let el = this._cellOuts.get(name);
+			if (!el || !el.isConnected) {
+				el = doc.createElement("span");
+				el.setAttribute("slot", name);
+				el.setAttribute("data-fx-cell-out", "");
+				// O invólucro não pode interferir no layout do <td>.
+				el.style.display = "contents";
+				this.appendChild(el);
+			}
+			if (this._cellOutHtml.get(el) !== html) {
+				el.innerHTML = html;
+				this._cellOutHtml.set(el, html);
+			}
+			this._cellOuts.set(name, el);
+		}
+		for (const [name, el] of [...this._cellOuts]) {
+			if (!htmls.has(name)) {
+				el.remove();
+				this._cellOuts.delete(name);
+			}
+		}
 	}
 
 	/** Liga (uma vez) os inputs de busca de um <fx-toolbar> slotted. */

@@ -59,6 +59,10 @@ export class FxAccordionPanel extends FxElement {
       font-weight: 700;
     }
     .header-text { flex: 1; min-width: 0; }
+    /* Header custom projetado: display:contents para os filhos participarem
+       do layout do cabeçalho (o :host do próprio componente declara o mesmo
+       valor — quem vencer a cascata, o resultado é o mesmo). */
+    ::slotted(fx-accordion-header) { display: contents; }
     .chevron {
       flex-shrink: 0;
       display: inline-flex;
@@ -117,13 +121,24 @@ export class FxAccordionPanel extends FxElement {
   }
 
   protected override connectedCallback(): void {
-    super.connectedCallback();
+    // Atribui o slot do header custom ANTES do primeiro render, para que o
+    // <slot name="custom-header"> já projete o conteúdo na primeira pintura.
+    this._hadCustomHeader = this._syncHeaderSlot();
     // O clique vem do shadow root; composedPath() revela o alvo real.
     if (!this._clickListenerAttached) {
       this._clickListenerAttached = true;
       this.addEventListener('click', (e) => {
         const path = e.composedPath() as HTMLElement[];
         if (!path.some((el) => el.classList?.contains('header'))) return;
+        // Elemento interativo do light DOM do header custom (botão/link do
+        // usuário): o clique é DELE — não abre/fecha o painel. O closest()
+        // percorre apenas o light DOM, então nunca casa com o <button> do
+        // shadow (o `.header`), e getRootNode() confirma a origem.
+        const target = path[0] as HTMLElement | null;
+        const hit = target?.closest?.(
+          'button, a, input, select, textarea, label, [data-fx-no-toggle]',
+        );
+        if (hit && hit.getRootNode() !== this.root) return;
         if (this.disabled) return;
         this.dispatchEvent(
           new CustomEvent(FX_EVENT.accordionToggle, {
@@ -134,10 +149,19 @@ export class FxAccordionPanel extends FxElement {
         );
       });
     }
+    // Frameworks (Vue/React) podem inserir/remover o <fx-accordion-header>
+    // depois da conexão: reatribui o slot e re-renderiza só quando a PRESENÇA
+    // do header custom muda (mutações de conteúdo não re-renderizam).
+    this._headerMo = new MutationObserver(() => {
+      const has = this._syncHeaderSlot();
+      if (has !== this._hadCustomHeader) {
+        this._hadCustomHeader = has;
+        this.render();
+      }
+    });
+    this._headerMo.observe(this, { childList: true, subtree: true });
+    super.connectedCallback();
     // Re-render quando atributos observados mudam (para aria-expanded).
-    // Não observamos childList/subtree para evitar re-renders desnecessários
-    // quando o conteúdo do header muda dinamicamente (já que o headerHtml
-    // é injeta via innerHTML e o observer não precisa disso).
     this._mo = new MutationObserver(() => this.render());
     this._mo.observe(this, {
       attributes: true,
@@ -148,19 +172,38 @@ export class FxAccordionPanel extends FxElement {
   protected override disconnectedCallback(): void {
     this._mo?.disconnect();
     this._mo = null;
+    this._headerMo?.disconnect();
+    this._headerMo = null;
     super.disconnectedCallback();
   }
 
   private _mo: MutationObserver | null = null;
+  private _headerMo: MutationObserver | null = null;
   private _clickListenerAttached = false;
+  private _hadCustomHeader = false;
+
+  /**
+   * Projeção do header custom: atribui `slot="custom-header"` ao
+   * <fx-accordion-header> (idempotente) e informa se ele existe. O elemento
+   * CONTINUA no light DOM — listeners do framework (@click do Vue) sobrevivem
+   * e o CSS do documento (Tailwind) atinge o conteúdo.
+   */
+  private _syncHeaderSlot(): boolean {
+    const headerEl = this.querySelector<HTMLElement>('fx-accordion-header');
+    headerEl?.setAttribute('slot', 'custom-header');
+    return headerEl != null;
+  }
 
   protected override render(): void {
-    // Se há um <fx-accordion-header> no light DOM, injeta seu HTML (não escapado)
-    // no cabeçalho, permitindo badges, botões, ícones etc. Sem ele, mantém o
-    // slot "header" com fallback de esc(this.header) (texto simples).
-    const headerEl = this.querySelector<HTMLElement>('fx-accordion-header');
-    const headerHtml = headerEl
-      ? headerEl.innerHTML
+    // Header custom via SLOT (não clone): o painel atribui slot="custom-header"
+    // ao <fx-accordion-header> no light DOM e o projeta dentro do botão. Por
+    // continuar no light DOM, o conteúdo recebe o CSS do documento (Tailwind)
+    // e mantém os listeners do framework (@click do Vue). Sem header custom,
+    // vale o slot "header" com fallback de esc(this.header) (texto simples).
+    const hasCustomHeader = this._syncHeaderSlot();
+    this._hadCustomHeader = hasCustomHeader;
+    const headerHtml = hasCustomHeader
+      ? `<slot name="custom-header"></slot>`
       : `<slot name="header">${esc(this.header)}</slot>`;
 
     this.setTemplate(`

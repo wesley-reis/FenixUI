@@ -83,6 +83,68 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 
 ## [Não lançado]
 
+### Adicionado
+
+- **`fx-table` — ações declarativas nas células (`data-action` → `fx-table-action`)**:
+  o HTML personalizado do `<fx-cell>` é texto cru re-criado no shadow root, então
+  listeners do framework (`@click` do Vue) não se aplicam a ele. Agora qualquer
+  elemento com `data-action="nome"` dentro da célula dispara o evento namespaced
+  `fx-table-action` (`detail: { action, row, index }`) — Vue `@fx-table-action`,
+  React 19 `onfx-table-action` (tipado via `FxEventDetailMap`). Clique em ação
+  **não** emite `fx-table-row-click`; o row-click passa a ser delegado no host
+  (sem rebinding por render, o caminho rápido fica ainda mais leve).
+- **`fx-table` — CSS do documento (Tailwind) atinge o HTML das células**: o HTML
+  avaliado de cada célula com template (`<fx-cell>`, `<template>`, `template="#id"`)
+  é escrito num nó de **light DOM** (`span[data-fx-cell-out]`) e projetado no
+  `<td>` via `<slot>` — o mesmo mecanismo do `<fx-toolbar>`. Classes Tailwind e
+  folhas do app agora estilizam o conteúdo das células; o fallback do slot mantém
+  o mesmo HTML (comportamento visual idêntico).
+- **`fx-accordion-header` — projeção via slot (Tailwind + listeners do framework)**:
+  o painel deixa de copiar o `innerHTML` do header para o shadow root e passa a
+  projetá-lo com `slot="custom-header"` (`display: contents`). O conteúdo continua
+  no light DOM: classes Tailwind do app estilizam o cabeçalho e `@click` do Vue
+  funciona. Clique em elemento interativo do header (button, a, input, … ou
+  `data-fx-no-toggle`) **não** abre/fecha o painel; o restante do cabeçalho
+  continua togglando. Header inserido dinamicamente depois da conexão é capturado.
+
+### Adicionado
+
+- **`fx-multiselect` — "Selecionar todos / Desmarcar todos" (`show-select-all`)**:
+  novo **checkbox** no cabeçalho do popover com rótulo dinâmico (marcado = tudo
+  selecionado → "Desmarcar todos"; **indeterminado** quando parcial), opt-in
+  pelo atributo `show-select-all`. Com a pesquisa ativa, marcar aplica-se aos
+  resultados filtrados; desmarcar limpa a seleção inteira. Emite
+  `change`/`valuesChange` normalmente. O texto "Limpar tudo" foi **removido** do
+  popover — a limpeza fica no × do campo (`clearable`), evitando dois controles
+  para a mesma ação.
+- **`fx-multiselect` — limite de chips no trigger (`max-chips`)**: com muitas
+  seleções o trigger **para de crescer** — exibe até `max-chips` chips (padrão
+  **4**) e um chip **+N** com o restante (clicar nele abre o painel, onde o
+  total segue no cabeçalho). `max-chips="0"` restaura o comportamento antigo
+  (ilimitado). Também exposto no playground e nos exemplos da doc.
+
+### Removido (BREAKING)
+
+- **`fx-table` — templates soltos no documento (`template="#id"` e `toolbar="#id"`)**:
+  referenciar um `<template>`/elemento declarado FORA da tabela por id era frágil e
+  espalhava o markup da tabela pelo código. Todo template de célula agora vive
+  DENTRO da tabela — `<fx-cell>` (recomendado) ou `<template>` legado dentro da
+  coluna — e a toolbar em `<fx-toolbar>` (projeção via slot, listeners do
+  framework preservados). Os atributos `template` (em `<fx-column>`) e `toolbar`
+  (em `<fx-table>`) são ignorados: coluna sem template interno cai no valor puro
+  do campo; `toolbar="#…"` não renderiza toolbar.
+
+### Corrigido
+
+- **`fx-accordion-header` ausente nas tipagens Vue/IntelliSense**: a tag não
+  aparecia no autocomplete/validação de templates (Volar) porque faltava em
+  `GlobalComponents` e `IntrinsicElementAttributes` (`src/core/vue.ts`) e no
+  `HTMLElementTagNameMap` (`src/core/jsx.ts`). O teste-guarda de cobertura de
+  tipagens agora inclui a subtag (`extraTags`) para impedir regressão.
+- **Doc do `fx-table` corrigida**: a nota que dizia que `esc()` impede o uso de
+  `class` e que `template="#id"` habilitava Tailwind estava incorreta — o que
+  isolava o CSS era o clone no shadow root (resolvido pela projeção via slot).
+
 ### Melhorado
 
 - **Performance/UX do carregamento dos ícones**: o download da fonte agora é

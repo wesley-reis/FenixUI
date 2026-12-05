@@ -211,6 +211,10 @@ export interface FxMultiselectProps extends FxElementProps {
   placeholder?: string;
   searchable?: boolean;
   clearable?: boolean;
+  /** Ação "Selecionar todos / Desmarcar todos" no cabeçalho do popover. */
+  'show-select-all'?: boolean;
+  /** Limite de chips no trigger; o resto vira "+N" (0 = ilimitado). */
+  'max-chips'?: number;
   open?: boolean;
   full?: boolean;
   error?: boolean;
@@ -276,15 +280,13 @@ export interface FxTableProps extends FxElementProps, FxEventHandlers<'fx-table'
   radius?: FxTableRadius;
   /** Remove apenas as bordas laterais, mantendo topo e base. */
   'no-borders-x'?: boolean;
-  /** Referência ao markup da toolbar: `#id`/`id` de um elemento fora da tabela. */
-  toolbar?: string;
 }
 /**
  * <fx-column> — declaração de coluna (light DOM do <fx-table>).
  *
  * O template de célula vai em `<fx-cell>` (tag imune a Vue/React/Angular) ou,
- * em markup estático, em `template="#id"`. A forma antiga com `<template>`
- * dentro da coluna continua aceita.
+ * em HTML puro, no `<template>` legado DENTRO da coluna. O padrão
+ * `template="#id"` (template solto fora da tabela) foi removido.
  */
 export interface FxColumnProps extends FxElementProps {
   field?: string;
@@ -292,8 +294,6 @@ export interface FxColumnProps extends FxElementProps {
   sortable?: boolean;
   filterable?: boolean;
   align?: 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
-  /** Referência a um elemento de template: `#id` ou `id`. */
-  template?: string;
 }
 /**
  * <fx-cell> — template de renderização de uma célula do <fx-table>.
@@ -656,6 +656,7 @@ export interface FxEventDetailMap {
   'fx-table-filter-change': { field: string; value: string; lazy: boolean };
   'fx-table-page-change': { page: number; pages: number; rowsPerPage: number; total: number; lazy: boolean };
   'fx-table-row-click': { row: Record<string, unknown>; index: number };
+  'fx-table-action': { action: string; row: Record<string, unknown> | null; index: number | null };
   'fx-tabs-change': { value: string };
   'fx-tree-select': { node: unknown };
   'fx-autocomplete-select': { value: string };
@@ -775,6 +776,7 @@ declare global {
     'fx-floatlabel': HTMLElement;
     'fx-accordion': HTMLElement;
     'fx-accordion-panel': HTMLElement;
+    'fx-accordion-header': HTMLElement;
     'fx-orderlist': HTMLElement;
     'fx-picklist': HTMLElement;
     /* Subtags do <fx-table>: não são custom elements (ficam inertes no light
