@@ -10,7 +10,7 @@ export const multiselectDoc: ComponentDoc = {
 	tag: "fx-multiselect",
 	title: "Multiselect",
 	group: "Formulário",
-	lead: "Seleção múltipla com chips, pesquisa e limpeza — dropdown customizado (componente separado do fx-select). Escreva <option> nativos como filhos.",
+	lead: "Seleção múltipla com chips, pesquisa, limpeza, \"Selecionar todos\" e limite de chips no trigger (+N) — dropdown customizado (componente separado do fx-select). Escreva <option> nativos como filhos.",
 	imports: ["import '@wrrdev/fenix-ui/multiselect';"],
 	extraSections: [
 		autofillSection(
@@ -25,6 +25,16 @@ export const multiselectDoc: ComponentDoc = {
       </fx-multiselect>
       <fx-multiselect values="b"><option value="a">Com valor inicial</option><option value="b">Beta</option></fx-multiselect>
       <fx-multiselect disabled><option value="a">Desabilitado</option></fx-multiselect>
+      <h4>Selecionar todos / Desmarcar todos (show-select-all)</h4>
+      <fx-multiselect show-select-all searchable clearable values="sp,rj" placeholder="Estados">
+        <option value="sp">São Paulo</option><option value="rj">Rio de Janeiro</option><option value="mg">Minas Gerais</option><option value="ba">Bahia</option><option value="pr">Paraná</option><option value="rs">Rio Grande do Sul</option>
+      </fx-multiselect>
+      <p style="font-size:12px;color:var(--fx-text-muted);margin:0 0 8px">Checkbox no cabeçalho do popover com rótulo dinâmico (<b>Selecionar todos</b> ↔ <b>Desmarcar todos</b>, indeterminado quando parcial). Marcar aplica-se aos resultados filtrados quando a pesquisa está ativa; desmarcar limpa a seleção inteira. A limpeza rápida continua no <b>×</b> do campo (<code>clearable</code>).</p>
+      <h4>Limite de chips no trigger (max-chips, padrão 4)</h4>
+      <fx-multiselect values="a,b,c,d,e,f,g" placeholder="Selecione…">
+        <option value="a">Alpha</option><option value="b">Beta</option><option value="c">Gama</option><option value="d">Delta</option><option value="e">Epsilon</option><option value="f">Zeta</option><option value="g">Eta</option>
+      </fx-multiselect>
+      <p style="font-size:12px;color:var(--fx-text-muted);margin:0 0 8px">Com muitas seleções o trigger <b>para de crescer</b>: mostra até <code>max-chips</code> chips e um chip <b>+N</b> (clicar nele abre o painel, onde o total continua no cabeçalho). Use <code>max-chips="0"</code> para mostrar todos.</p>
       <h4>Validação (error / success)</h4>
       <p style="font-size:12px;color:var(--fx-text-muted);margin:0 0 8px">Borda vermelha com <code>error</code>, verde com <code>success</code>. Combine com <code>fx-alert</code> no submit (ver página Formulários).</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
@@ -59,6 +69,13 @@ export const multiselectDoc: ComponentDoc = {
 		},
 		{ kind: "toggle", attr: "searchable", label: "Pesquisa", on: true },
 		{ kind: "toggle", attr: "clearable", label: "Limpar", on: true },
+		{ kind: "toggle", attr: "show-select-all", label: "Selecionar todos", on: true },
+		{
+			kind: "text",
+			attr: "max-chips",
+			label: "Máx. de chips",
+			hint: "padrão 4 · 0 = ilimitado",
+		},
 		{ kind: "toggle", attr: "disabled", label: "Desabilitado" },
 		{ kind: "toggle", attr: "error", label: "Erro" },
 		{ kind: "toggle", attr: "success", label: "Sucesso" },
@@ -87,7 +104,19 @@ export const multiselectDoc: ComponentDoc = {
 			name: "clearable",
 			type: "boolean",
 			default: "false",
-			desc: "Botão × para limpar toda a seleção.",
+			desc: "Botão <b>×</b> no trigger (campo) para limpar toda a seleção. O popover não tem botão de limpar — o × do campo cumpre esse papel.",
+		},
+		{
+			name: "show-select-all",
+			type: "boolean",
+			default: "false",
+			desc: "Checkbox no cabeçalho do popover com rótulo dinâmico: <b>Selecionar todos</b> ↔ <b>Desmarcar todos</b>. Marcado = tudo selecionado; <b>indeterminado</b> (traço) quando a seleção é parcial. Com a pesquisa ativa, marcar aplica-se aos resultados filtrados; desmarcar limpa a seleção inteira. Emite change/valuesChange normalmente.",
+		},
+		{
+			name: "max-chips",
+			type: "number",
+			default: "4",
+			desc: "Limite de chips visíveis no trigger: o restante vira um chip <b>+N</b> (clicar abre o painel; o total segue no cabeçalho). Use <code>0</code> para ilimitado (mostrar todos).",
 		},
 		{
 			name: "placeholder",

@@ -23,6 +23,99 @@ const COLS = `
   <fx-column field="nome" header="Nome" sortable filterable></fx-column>
   <fx-column field="idade" header="Idade" sortable></fx-column>`;
 
+/* ---- Ações declarativas (data-action → fx-table-action) ---- */
+
+describe('fx-table — ações declarativas (data-action)', () => {
+  beforeEach(() => { document.body.innerHTML = ''; });
+
+  function mountAcoes(): HTMLElement {
+    return mount(
+      `<fx-table>
+        <fx-column field="nome" header="Nome"></fx-column>
+        <fx-column field="acoes" header="Ações">
+          <fx-cell><button data-action="editar">Editar {{ row.nome }}</button><button data-action="excluir">Excluir</button></fx-cell>
+        </fx-column>
+      </fx-table>`,
+      ROWS,
+    );
+  }
+
+  it('emite fx-table-action com o nome da ação ao clicar no botão da célula', () => {
+    const el = mountAcoes() as any;
+    let detail: unknown;
+    el.addEventListener('fx-table-action', (e: Event) => { detail = (e as CustomEvent).detail; });
+    // O botão vive num placeholder do light DOM (projetado no <td>): o clique
+    // borbulha pela árvore clara até o host, que delega.
+    const btn = el.querySelector('[data-fx-cell-out] [data-action="editar"]') as HTMLElement;
+    expect(btn).toBeTruthy();
+    expect(btn.textContent).toBe('Editar Ana');
+    btn.click();
+    expect((detail as any)?.action).toBe('editar');
+  });
+
+  it('cada data-action da mesma célula emite a ação correta', () => {
+    const el = mountAcoes() as any;
+    const acoes: string[] = [];
+    el.addEventListener('fx-table-action', (e: Event) => { acoes.push((e as CustomEvent).detail.action); });
+    (el.querySelector('[data-fx-cell-out] [data-action="editar"]') as HTMLElement).click();
+    (el.querySelector('[data-fx-cell-out] [data-action="excluir"]') as HTMLElement).click();
+    expect(acoes).toEqual(['editar', 'excluir']);
+  });
+
+  it('clique numa ação NÃO emite row-click', () => {
+    const el = mountAcoes() as any;
+    const eventos: string[] = [];
+    el.addEventListener('fx-table-action', () => eventos.push('action'));
+    el.addEventListener('fx-table-row-click', () => eventos.push('row-click'));
+    (el.querySelector('[data-fx-cell-out] [data-action="editar"]') as HTMLElement).click();
+    expect(eventos).toEqual(['action']);
+  });
+
+  it('row-click segue normal em linha sem ação clicada', () => {
+    const el = mountAcoes() as any;
+    let detail: unknown;
+    el.addEventListener('fx-table-row-click', (e: Event) => { detail = (e as CustomEvent).detail; });
+    el.shadowRoot!.querySelector('tbody tr')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true }),
+    );
+    expect((detail as any)?.row?.nome).toBe('Ana');
+  });
+
+  it('resolve a linha (row/index) a partir do composedPath', () => {
+    // O caminho completo (com o <tr>) só existe na flattened tree dos
+    // navegadores; aqui validamos o resolvedor interno diretamente.
+    const el = mountAcoes() as any;
+    let detail: unknown;
+    el.addEventListener('fx-table-action', (e: Event) => { detail = (e as CustomEvent).detail; });
+    const trigger = el.querySelector('[data-action="editar"]') as HTMLElement;
+    const tr = el.shadowRoot!.querySelector('tbody tr')!;
+    const fakePath = [trigger, tr, el.shadowRoot!.querySelector('tbody')!, el];
+    (el as any)._dispatchActionFromPath(fakePath);
+    expect((detail as any)?.action).toBe('editar');
+    expect((detail as any)?.index).toBe(0);
+    expect((detail as any)?.row?.nome).toBe('Ana');
+  });
+
+  it('ações continuam funcionando após troca de data (caminho rápido)', () => {
+    const el = mountAcoes() as any;
+    let action: unknown;
+    el.addEventListener('fx-table-action', (e: Event) => { action = (e as CustomEvent).detail.action; });
+    (el as any).data = ROWS.slice(2); // Carla, Diego…
+    const btn = el.querySelector('[data-action="excluir"]') as HTMLElement;
+    expect(btn.textContent).toBe('Excluir');
+    btn.click();
+    expect(action).toBe('excluir');
+  });
+
+  it('sem data-action, clique na célula não emite fx-table-action', () => {
+    const el = mount(`<fx-table><fx-column field="nome" header="Nome"><fx-cell><button>Sem ação</button></fx-cell></fx-column></fx-table>`, ROWS) as any;
+    let disparos = 0;
+    el.addEventListener('fx-table-action', () => { disparos++; });
+    (el.querySelector('button') as HTMLElement).click();
+    expect(disparos).toBe(0);
+  });
+});
+
 describe('fx-table', () => {
   beforeEach(() => { document.body.innerHTML = ''; });
 
@@ -95,7 +188,12 @@ describe('fx-table', () => {
     const el = mount(`<fx-table>${COLS}</fx-table>`, ROWS) as any;
     let detail: unknown;
     el.addEventListener('fx-table-row-click', (e: Event) => { detail = (e as CustomEvent).detail; });
-    el.shadowRoot!.querySelector('tbody tr')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    // row-click agora vem de delegação no HOST do componente: o evento
+    // sintético precisa ser composed (como todo clique real de usuário)
+    // para cruzar a fronteira do shadow root.
+    el.shadowRoot!.querySelector('tbody tr')!.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, composed: true }),
+    );
     expect((detail as any)?.row?.nome).toBe('Ana');
   });
 
@@ -202,10 +300,30 @@ describe('fx-table — <fx-cell> (template seguro para frameworks)', () => {
 
   it('<fx-cell> não é renderizado na tela (light DOM do fx-table é inerte)', () => {
     const el = mount(`<fx-table><fx-column field="nome" header="Nome"><fx-cell>{{ value }}</fx-cell></fx-column></fx-table>`, ROWS);
-    // O conteúdo-fonte só existe na coluna; a tabela usa shadow root sem <slot>.
+    // O conteúdo-fonte só existe na coluna; o que a tabela projeta são
+    // EXCLUSIVAMENTE os slots nomeados por célula (r{linha}c{coluna}) —
+    // nenhum slot default que exibiria o light DOM inteiro.
     expect(el.querySelector('fx-cell')?.textContent).toBe('{{ value }}');
-    expect(el.shadowRoot!.querySelector('slot')).toBeNull();
+    const slots = [...el.shadowRoot!.querySelectorAll('slot')];
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots.every((s) => s.hasAttribute('name') && /^r\d+c\d+$/.test(s.getAttribute('name')!))).toBe(true);
     expect(el.shadowRoot!.textContent).toContain('Ana');
+  });
+
+  it('célula com template projeta o HTML avaliado no LIGHT DOM (CSS do documento/Tailwind aplica)', () => {
+    const el = mount(
+      `<fx-table><fx-column field="nome" header="Nome"><fx-cell><button class="minha-classe">{{ value }}</button></fx-cell></fx-column></fx-table>`,
+      ROWS,
+    );
+    // Placeholder no light DOM: é ele quem recebe as classes do documento.
+    const out = el.querySelector('[data-fx-cell-out]') as HTMLElement;
+    expect(out).toBeTruthy();
+    expect(out.getAttribute('slot')).toBe('r0c0');
+    expect(out.querySelector('button')?.classList.contains('minha-classe')).toBe(true);
+    expect(out.textContent).toBe('Ana');
+    // E o <td> do shadow apenas projeta o slot (fallback com o mesmo HTML).
+    const td = el.shadowRoot!.querySelector('tbody tr td')!;
+    expect(td.querySelector('slot[name="r0c0"]')).toBeTruthy();
   });
 
   it('<fx-cell> tem precedência sobre <template> quando ambos existem', () => {
@@ -214,36 +332,17 @@ describe('fx-table — <fx-cell> (template seguro para frameworks)', () => {
     expect(el.shadowRoot!.querySelector('td')!.textContent).toBe('NOVO');
   });
 
-  it('template="#id" aponta para um <template> declarado fora da tabela', () => {
+  it('template="#id" (template solto fora da tabela) foi removido — o atributo é ignorado', () => {
     const tpl = document.createElement('template');
-    tpl.id = 'tpl-externo';
-    tpl.innerHTML = 'R$ {{ value | number }}';
+    tpl.id = 'tpl-removido';
+    tpl.innerHTML = 'MARKUP EXTERNO';
     document.body.appendChild(tpl);
-    const el = mount(`<fx-table><fx-column field="salario" header="S" template="#tpl-externo"></fx-column></fx-table>`,
-      [{ id: 1, salario: 99.9 }]);
-    expect(el.shadowRoot!.querySelector('td')!.textContent).toContain('99,9');
+    const el = mount(`<fx-table><fx-column field="nome" header="Nome" template="#tpl-removido"></fx-column></fx-table>`, ROWS);
+    // Sem template interno, a célula cai no valor puro do campo — o markup
+    // solto no documento NÃO é mais referenciado.
+    expect(el.shadowRoot!.querySelector('td')!.textContent).toBe('Ana');
+    expect(el.shadowRoot!.textContent).not.toContain('MARKUP EXTERNO');
     tpl.remove();
-  });
-
-  it('template="id" (sem #) também resolve', () => {
-    const tpl = document.createElement('template');
-    tpl.id = 'tpl-sem-hash';
-    tpl.innerHTML = 'VIA ID';
-    document.body.appendChild(tpl);
-    const el = mount(`<fx-table><fx-column field="nome" header="Nome" template="tpl-sem-hash"></fx-column></fx-table>`, ROWS);
-    expect(el.shadowRoot!.querySelector('td')!.textContent).toBe('VIA ID');
-    tpl.remove();
-  });
-
-  it('template com id inexistente não quebra a renderização', () => {
-    const el = mount(`<fx-table><fx-column field="nome" header="Nome" template="#nao-existe"></fx-column></fx-table>`, ROWS);
-    expect(el.shadowRoot!.querySelectorAll('tbody tr').length).toBe(ROWS.length);
-    expect(el.shadowRoot!.textContent).toContain('Ana');
-  });
-
-  it('seletor CSS inválido em template degrada sem lançar erro', () => {
-    const el = mount(`<fx-table><fx-column field="nome" header="Nome" template="[[["></fx-column></fx-table>`, ROWS);
-    expect(el.shadowRoot!.textContent).toContain('Ana');
   });
 
   it('<template> legado continua funcionando (compatibilidade)', () => {
@@ -282,13 +381,14 @@ describe('fx-table — <fx-cell> (template seguro para frameworks)', () => {
     expect(el.shadowRoot!.querySelector('.toolbar')!.textContent).toContain('Exportar');
   });
 
-  it('toolbar="#id" aponta para um elemento externo', () => {
+  it('toolbar="#id" é ignorado — a toolbar vive dentro da tabela (fx-toolbar ou template slot)', () => {
     const bar = document.createElement('div');
-    bar.id = 'bar-externa';
+    bar.id = 'bar-externa-2';
     bar.innerHTML = '<button>Salvar</button>';
     document.body.appendChild(bar);
-    const el = mount(`<fx-table toolbar="#bar-externa">${COLS}</fx-table>`, ROWS);
-    expect(el.shadowRoot!.querySelector('.toolbar')!.textContent).toContain('Salvar');
+    const el = mount(`<fx-table toolbar="#bar-externa-2">${COLS}</fx-table>`, ROWS);
+    expect(el.shadowRoot!.querySelector('.toolbar')).toBeNull();
+    el.remove();
     bar.remove();
   });
 });

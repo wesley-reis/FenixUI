@@ -40,8 +40,8 @@ compilador do Vue transforma <code>{{ value | number }}</code> na interpolação
 <code>innerHTML</code>, a célula fica vazia e o <code>vue-tsc</code> acusa
 <code>Property 'value' does not exist</code> e <code>Property 'number' does not exist</code>.
 Com <code>v-pre</code> o Vue entrega o texto literal e a expressão chega intacta ao fx-table.
-O mesmo <code>v-pre</code> vale para o <code>&lt;template&gt;</code> externo
-(<code>template="#id"</code>) e para o conteúdo direto da <code>&lt;fx-column&gt;</code>.</div>
+O mesmo <code>v-pre</code> vale para o <code>&lt;template&gt;</code> legado
+(declarado <em>dentro</em> da coluna) e para o conteúdo direto da <code>&lt;fx-column&gt;</code>.</div>
 
 ${codeBlock(`// React / JSX — o {{ }} solto é ERRO DE SINTAXE no parser JSX.
 // Use uma string JS (vira texto e o innerHTML chega certo ao fx-table):
@@ -89,9 +89,11 @@ ${codeBlock(`<!-- HTML puro / CDN / JSF / JSP / Thymeleaf — nada a fazer -->
 
 <div class="note"><strong>O <code>&lt;fx-cell&gt;</code> só funciona dentro do
 <code>&lt;fx-table&gt;</code></strong>, como filho direto de <code>&lt;fx-column&gt;</code> — fora
-da tabela a tag é inerte e nada acontece. E o light DOM do <code>&lt;fx-table&gt;</code> nunca
-aparece na tela (a tabela não usa <code>&lt;slot&gt;</code>): o conteúdo-fonte serve só como
-template, e o que o usuário vê é sempre a célula já renderizada no shadow root.</div>`,
+da tabela a tag é inerte e nada acontece. O conteúdo-fonte serve só como
+template: o que o usuário vê é o HTML <b>avaliado</b> pela tabela, escrito num nó de
+light DOM (<code>span[data-fx-cell-out]</code>) e projetado no <code>&lt;td&gt;</code> via
+<code>&lt;slot&gt;</code> nomeado por célula — nunca o texto cru do
+<code>&lt;fx-cell&gt;</code>, que permanece invisível no light DOM.</div>`,
   },
   {
     title: 'Variáveis disponíveis no template',
@@ -145,5 +147,65 @@ ${codeBlock(`<!-- exemplos combinando pipes, ternário e row.* -->
 (<code>src/components/table/expr.ts</code>, tokenizer + Pratt parser) que nunca executa código
 do template, e o resultado passa por escape HTML antes de entrar na célula. Isso é propósito:
 o conteúdo vem de dados de servidor e não deve virar vetor de XSS.</div>`,
+  },
+  {
+    title: 'Botões e comandos no HTML personalizado (data-action → fx-table-action)',
+    html: `
+<p>O conteúdo da célula é <b>texto cru re-criado</b> dentro do shadow root da tabela — listeners
+do framework (<code>@click</code> do Vue, <code>onClick</code> do React) <b>não funcionam</b> nele,
+porque os nós que o framework instrumentou ficam no light DOM (fonte do template), invisíveis.
+Para botões/comandos use o atributo <b><code>data-action</code></b>: a tabela delega o clique e
+re-emite o evento namespaced <b><code>fx-table-action</code></b> com
+<code>{ action, row, index }</code>. O método do app é chamado pelo handler do evento — que é o
+modelo correto para web components:</p>
+
+${codeBlock(`<!-- Vue 3 -->
+<fx-table :data="pedidos" @fx-table-action="onAction">
+  <fx-column field="pedido" header="Pedido"></fx-column>
+  <fx-column header="Ações">
+    <fx-cell v-pre>
+      <button data-action="editar">Editar</button>
+      <button data-action="excluir">Excluir</button>
+    </fx-cell>
+  </fx-column>
+</fx-table>
+
+<script setup>
+function onAction(e) {
+  const { action, row, index } = e.detail;
+  if (action === 'editar') abrirEditor(row);      // seu método do app
+  if (action === 'excluir') remover(index);
+}
+<\/script>`)}
+
+${codeBlock(`<!-- React 19 -->
+<fx-table data={pedidos} onfx-table-action={(e) => onAction(e.detail)}>
+
+<!-- HTML / Angular / Svelte -->
+<fx-table id="tbl"></fx-table>
+<script>
+  document.getElementById('tbl').addEventListener('fx-table-action', (e) => {
+    const { action, row, index } = e.detail; // …
+  });
+<\/script>`)}
+
+<div class="note"><strong>O clique numa ação NÃO emite <code>fx-table-row-click</code></strong> —
+o botão da célula não é clique de linha. Elementos sem <code>data-action</code> dentro da célula
+não emitem <code>fx-table-action</code> (e continuam borbulhando para o row-click).</div>
+
+<h4>Estilização: Tailwind e CSS do documento funcionam no HTML personalizado</h4>
+<p>O HTML avaliado de cada célula é escrito num nó de <b>light DOM</b>
+(<code>span[data-fx-cell-out]</code>) e <b>projetado</b> para dentro do
+<code>&lt;td&gt;</code> via <code>&lt;slot&gt;</code> — o mesmo mecanismo do
+<code>&lt;fx-toolbar&gt;</code>. Como o nó continua no documento, ele recebe:</p>
+<table class="api">
+  <thead><tr><th>O que</th><th>Funciona?</th><th>Observação</th></tr></thead>
+  <tbody>
+    <tr><td>Classes Tailwind do app</td><td><b>Sim</b></td><td><code>&lt;fx-cell v-pre&gt;&lt;span class="badge badge-verde"&gt;…&lt;/span&gt;&lt;/fx-cell&gt;</code></td></tr>
+    <tr><td>Folhas de estilo do app</td><td><b>Sim</b></td><td>Qualquer seletor de classe do seu CSS</td></tr>
+    <tr><td>Listeners do framework</td><td><b>Não</b></td><td>Use <code>data-action</code> + <code>fx-table-action</code></td></tr>
+    <tr><td>Interpolação do framework</td><td><b>Não</b></td><td>O conteúdo é texto cru — use <code>{{ }}</code> do motor da tabela (com <code>v-pre</code> no Vue)</td></tr>
+  </tbody>
+</table>`,
   },
 ];

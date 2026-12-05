@@ -68,6 +68,7 @@ export const FX_EVENT = {
   tableFilterChange: 'fx-table-filter-change',
   tablePageChange: 'fx-table-page-change',
   tableRowClick: 'fx-table-row-click',
+  tableAction: 'fx-table-action',
   tabsChange: 'fx-tabs-change',
   treeSelect: 'fx-tree-select',
   /* eventos não-valor de componentes form-associated */
@@ -150,6 +151,7 @@ export const FX_COMPONENT_EVENTS: Record<string, readonly FxEventName[]> = {
     FX_EVENT.tableFilterChange,
     FX_EVENT.tablePageChange,
     FX_EVENT.tableRowClick,
+    FX_EVENT.tableAction,
   ],
   'fx-tabs': [FX_EVENT.tabsChange],
   'fx-tree': [FX_EVENT.treeSelect],

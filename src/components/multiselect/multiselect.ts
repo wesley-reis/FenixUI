@@ -10,10 +10,12 @@ import { esc } from '../../core/sanitize';
  * UMA entrada por valor selecionado (via atributo `name`).
  *
  * Dropdown customizado com painel (overlay), checkbox por item, pesquisa
- * opcional e ação de limpar. Opções via <option> nativos no light DOM.
+ * opcional e checkbox "Selecionar todos/Desmarcar todos" no cabeçalho do
+ * popover (rótulo dinâmico). Limpeza: apenas o × no campo (clearable).
+ * Opções via <option> nativos no light DOM.
  *
- * Atributos: values (CSV), searchable, clearable, disabled, placeholder,
- * size (sm|md|lg), no-results.
+ * Atributos: values (CSV), searchable, clearable, show-select-all, max-chips,
+ * disabled, placeholder, size (sm|md|lg), no-results.
  * Eventos: `change` e `valuesChange` (composed, detail: { values: string[] }) —
  * `valuesChange` é o par do two-way binding do Angular em seleção múltipla
  * (`(valuesChange)="x = $event.detail.values"`).
@@ -121,6 +123,13 @@ export class FxMultiselect extends FxFormElement {
       line-height: 1;
       padding: 0;
     }
+    /* Chip "+N" do limite (max-chips): clicável — o clique borbulha ao trigger
+       e abre o painel; sem ×, porque ele não remove nada sozinho. */
+    .chip--more {
+      background: var(--fx-surface-surface-hover);
+      color: var(--fx-text-muted);
+      font-weight: var(--fx-font-weight);
+    }
     .trigger-right {
       margin-left: auto;
       display: inline-flex;
@@ -174,16 +183,22 @@ export class FxMultiselect extends FxFormElement {
       background: var(--fx-surface-surface-hover);
     }
     .count { font-size: calc(var(--fx-font-size) - 2px); color: var(--fx-text-muted); }
-    .clear-all {
-      border: none;
-      background: none;
-      font: inherit;
+    /* Checkbox "Selecionar todos / Desmarcar todos" (rótulo dinâmico):
+       um único controle — nada de dois textos lado a lado. */
+    .select-all {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: calc(var(--fx-font-size) - 2px);
       color: var(--fx-color-primary);
       cursor: pointer;
-      padding: 0;
+      user-select: none;
     }
-    .clear-all:hover { text-decoration: underline; }
+    .select-all input {
+      accent-color: var(--fx-color-primary);
+      margin: 0;
+      cursor: pointer;
+    }
     .search {
       width: 100%;
       box-sizing: border-box;
@@ -260,6 +275,8 @@ export class FxMultiselect extends FxFormElement {
       'placeholder',
       'searchable',
       'clearable',
+      'show-select-all',
+      'max-chips',
       'full',
       'error',
       'invalid',
@@ -328,6 +345,29 @@ export class FxMultiselect extends FxFormElement {
   }
   set clearable(value: boolean) {
     this.toggleAttr('clearable', Boolean(value));
+  }
+
+  /** Ação "Selecionar todos / Desmarcar todos" no cabeçalho do popover. */
+  get showSelectAll(): boolean {
+    return this.hasAttr('show-select-all');
+  }
+  set showSelectAll(value: boolean) {
+    this.toggleAttr('show-select-all', Boolean(value));
+  }
+
+  /**
+   * Limite de chips visíveis no trigger; o restante vira um chip "+N".
+   * Padrão 4 — `0` (ou negativo) desativa o limite (mostra todos).
+   * Atributo vazio (playground limpo) cai no padrão.
+   */
+  get maxChips(): number {
+    const raw = this.getAttribute('max-chips');
+    if (raw === null || raw.trim() === '') return 4;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : Infinity;
+  }
+  set maxChips(value: number) {
+    this.setAttribute('max-chips', String(value));
   }
 
   get full(): boolean {
@@ -450,17 +490,28 @@ export class FxMultiselect extends FxFormElement {
     const filtered = search
       ? opts.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
       : opts;
+    // Limite de chips no trigger (max-chips, padrão 4; 0 = ilimitado): o
+    // restante vira um chip "+N" — o trigger para de crescer com muitas
+    // seleções e o total continua visível no cabeçalho do painel.
+    const maxChips = this.maxChips;
+    const visibleChips = Number.isFinite(maxChips) ? chips.slice(0, maxChips) : chips;
+    const overflow = chips.length - visibleChips.length;
+    // "Selecionar todos": com pesquisa ativa aplica-se aos RESULTADOS
+    // filtrados; "Desmarcar todos" limpa a seleção inteira.
+    const allVisibleSelected = filtered.length > 0 && filtered.every((o) => this.selected.has(o.value));
 
     this.setTemplate(`
       <span class="trigger" part="trigger" role="button" tabindex="${this.disabled ? -1 : 0}" aria-haspopup="listbox" aria-expanded="${wasOpen}" aria-disabled="${this.disabled}">
         <span class="lead">
         ${
-          chips.length
-            ? chips.map((c) => `
+          visibleChips.length
+            ? visibleChips.map((c) => `
               <span class="chip" data-value="${esc(c.value)}">
                 ${esc(c.label)}
                 <span class="chip__x" role="button" aria-label="Remover ${esc(c.label)}">×</span>
-              </span>`).join('')
+              </span>`).join('') + (overflow > 0
+                ? `<span class="chip chip--more" part="more" aria-label="Mais ${overflow} selecionado${overflow === 1 ? '' : 's'}" title="Mais ${overflow} selecionado${overflow === 1 ? '' : 's'}">+${overflow}</span>`
+                : '')
             : `<span class="placeholder">${esc(placeholder)}</span>`
         }
         </span>
@@ -472,7 +523,12 @@ export class FxMultiselect extends FxFormElement {
       <div class="panel" part="panel" role="listbox" aria-multiselectable="true">
         <div class="panel-header">
           <span class="count">${chips.length} selecionado${chips.length === 1 ? '' : 's'}</span>
-          ${this.hasAttr('clearable') && chips.length ? '<button type="button" class="clear-all">Limpar tudo</button>' : ''}
+          ${this.hasAttr('show-select-all') && opts.length ? `
+            <label class="select-all" part="select-all">
+              <input type="checkbox" class="select-all-box" ${allVisibleSelected ? 'checked' : ''}
+                aria-label="${allVisibleSelected ? 'Desmarcar todos' : 'Selecionar todos'}">
+              <span>${allVisibleSelected ? 'Desmarcar todos' : 'Selecionar todos'}</span>
+            </label>` : ''}
         </div>
         ${this.hasAttr('searchable') ? `<input class="search" part="search" type="text" autocomplete="off" placeholder="${esc(this.getAttr('search-placeholder', 'Pesquisar…'))}">` : ''}
         <ul class="list">
@@ -551,12 +607,24 @@ export class FxMultiselect extends FxFormElement {
       this.commit();
     });
 
-    // "Limpar tudo" no cabeçalho do painel.
-    this.root.querySelector('.clear-all')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      this.selected.clear();
-      this.commit();
-    });
+    // Checkbox "Selecionar todos / Desmarcar todos" no cabeçalho do painel.
+    // Indeterminado quando a seleção é parcial. Com a pesquisa ativa, marcar
+    // aplica-se aos resultados filtrados; desmarcar limpa a seleção inteira.
+    const selectAllBox = this.root.querySelector<HTMLInputElement>('.select-all-box');
+    if (selectAllBox) {
+      selectAllBox.indeterminate =
+        !allVisibleSelected && filtered.some((o) => this.selected.has(o.value));
+      selectAllBox.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // Decisão pelo estado ANTES do clique (o checkbox já alterna sozinho).
+        if (allVisibleSelected) {
+          this.selected.clear();
+        } else {
+          filtered.forEach((o) => this.selected.add(o.value));
+        }
+        this.commit();
+      });
+    }
 
     // Remover chip individual.
     this.root.querySelectorAll<HTMLElement>('.chip').forEach((chip) => {

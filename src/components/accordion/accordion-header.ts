@@ -22,8 +22,12 @@ import { defineElement } from '../../core/define';
 export class FxAccordionHeader extends FxElement {
   static override styles = css`
     :host {
-      display: none; /* Escondido: o conteúdo é injetado pelo painel via innerHTML */
-      width: 100%;
+      /* O painel projeta este elemento via slot nomeado dentro do botão do
+         cabeçalho. display:contents não cria caixa própria: os filhos
+         participam do layout do cabeçalho como se fossem diretos. Como o
+         elemento segue no light DOM, o CSS do documento (Tailwind) e os
+         listeners do framework (@click do Vue) continuam valendo. */
+      display: contents;
     }
   `;
 

@@ -12,6 +12,7 @@
  */
 import type {
   FxAutocompleteProps,
+  FxAccordionHeaderProps,
   FxAccordionPanelProps,
   FxAccordionProps,
   FxAlertProps,
@@ -125,6 +126,7 @@ declare module '@vue/runtime-core' {
     'fx-knob': FxComp<FxKnobProps>;
     'fx-accordion': FxComp<FxAccordionProps>;
     'fx-accordion-panel': FxComp<FxAccordionPanelProps>;
+    'fx-accordion-header': FxComp<FxAccordionHeaderProps>;
     'fx-orderlist': FxComp<FxOrderListProps>;
     'fx-picklist': FxComp<FxPickListProps>;
   }
@@ -184,6 +186,7 @@ declare module '@vue/runtime-dom' {
     'fx-knob': FxKnobProps;
     'fx-accordion': FxAccordionProps;
     'fx-accordion-panel': FxAccordionPanelProps;
+    'fx-accordion-header': FxAccordionHeaderProps;
     'fx-orderlist': FxOrderListProps;
     'fx-picklist': FxPickListProps;
   }

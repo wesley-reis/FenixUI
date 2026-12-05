@@ -127,6 +127,11 @@ export const tableDoc: ComponentDoc = {
 			{ nome: "Fábio Rocha", cargo: "DevOps", salario: 8900 },
 			{ nome: "Gisele Martins", cargo: "Contadora", salario: 6700 },
 		]).replace(/"/g, "&quot;");
+		const dinamico = JSON.stringify([
+			{ nome: "Ana Souza", status: "Ativo", salario: 5200 },
+			{ nome: "Bruno Lima", status: "Férias", salario: 7800 },
+			{ nome: "Carla Dias", status: "Inativo", salario: 6100 },
+		]).replace(/"/g, "&quot;");
 		const cols =
 			'<fx-column field="nome" header="Nome"></fx-column><fx-column field="cargo" header="Cargo"></fx-column><fx-column field="salario" header="Salário"></fx-column>';
 		return [
@@ -137,9 +142,9 @@ export const tableDoc: ComponentDoc = {
 			`<h4>Números longos — o botão de página cresce para exibir o valor completo (11.640 páginas)</h4><fx-table data="${small}" lazy total="116400" pagination rows="10">${cols}</fx-table>`,
 			`<h4>Listrada + hover + paginação à direita</h4><fx-table data="${small}" striped hover pagination rows="3" pagination-position="right">${cols}</fx-table>`,
 			`<h4>Vazia com mensagem customizada</h4><fx-table data='[]' empty-message="Nenhum funcionário encontrado">${cols}</fx-table>`,
-			`<h4>Templates de célula (moeda, faixa)</h4><fx-table data="${small}"><fx-column field="nome" header="Nome"></fx-column><fx-column field="cargo" header="Cargo"></fx-column><fx-column field="salario" header="Salário (formatado)"><fx-cell>R$ {{ value | number }}</fx-cell></fx-column><fx-column field="salario" header="Faixa"><fx-cell>{{ value >= 6000 ? 'Sênior' : 'Júnior' }}</fx-cell></fx-column></fx-table>\n\t\t\t<p class="small-note">*O <code><fx-cell></code> processa expressões <code>{{ }}</code> e pipes. A sanitização contra XSS (<code>esc()</code>) impede o uso direto de <code>class</code> (atributos com aspas são escapados para <code>&quot;</code>). Use <code>style</code> inline ou <code>template=\"#id\"</code> para HTML puro com classes CSS (Tailwind, etc.).</p>`,
+			`<h4>Templates de célula (moeda, faixa)</h4><fx-table data="${small}"><fx-column field="nome" header="Nome"></fx-column><fx-column field="cargo" header="Cargo"></fx-column><fx-column field="salario" header="Salário (formatado)"><fx-cell>R$ {{ value | number }}</fx-cell></fx-column><fx-column field="salario" header="Faixa"><fx-cell>{{ value >= 6000 ? 'Sênior' : 'Júnior' }}</fx-cell></fx-column></fx-table>\n\t\t\t<p class="small-note">*O <code><fx-cell></code> processa expressões <code>{{ }}</code> e pipes. O HTML estático do template (classes, atributos) é preservado, e o HTML avaliado é escrito num nó de <b>light DOM</b> projetado via <code>&lt;slot&gt;</code> — por isso o CSS do documento (Tailwind, folhas do app) <b>atinge</b> o conteúdo da célula. O que o <code>esc()</code> protege é o VALOR das expressões (dados de servidor não viram HTML — anti-XSS). Ações (botões com comando) usam <code>data-action</code> + evento <code>fx-table-action</code>.</p>`,
 			`<h4>Toolbar com <fx-toolbar> (forma segura em Vue/React)</h4><fx-table data="${small}"><fx-toolbar><input data-search-fields="nome,cargo" placeholder="Buscar por nome ou cargo…" style="padding:6px 10px;border:1px solid var(--fx-border-default);border-radius:var(--fx-radius-sm);font-family:inherit;font-size:inherit"><button type="button" style="padding:6px 12px;font-family:inherit;font-size:inherit;border:1px solid var(--fx-border-default);border-radius:var(--fx-radius-sm);background:var(--fx-surface-background);cursor:pointer">Exportar</button></fx-toolbar><fx-column field="nome" header="Nome" sortable></fx-column><fx-column field="cargo" header="Cargo" sortable></fx-column><fx-column field="salario" header="Salário" sortable><fx-cell>R$ {{ value | number }}</fx-cell></fx-column></fx-table>`,
-			`<h4>Template reutilizado fora da tabela (template="#id")</h4><template id="doc-tpl-salario">R$ {{ value | number }}</template><fx-table data="${small}"><fx-column field="nome" header="Nome"></fx-column><fx-column field="salario" header="Salário" template="#doc-tpl-salario"></fx-column></fx-table>`,
+			`<h4>HTML dinâmico na célula (badge condicional + botões de ação)</h4><fx-table data="${dinamico}"><fx-column field="nome" header="Nome"></fx-column><fx-column field="status" header="Situação"><fx-cell v-pre><span style="display:inline-flex;align-items:center;gap:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#fff;background:{{ row.status == 'Ativo' ? '#16a34a' : (row.status == 'Férias' ? '#f59e0b' : '#94a3b8') }}"><i style="width:6px;height:6px;border-radius:50%;background:#fff"></i>{{ row.status }}</span></fx-cell></fx-column><fx-column field="salario" header="Salário"><fx-cell>R$ {{ value | number }}</fx-cell></fx-column><fx-column header="Ações"><fx-cell v-pre><span style="display:inline-flex;gap:6px"><button type="button" data-action="editar" style="padding:4px 10px;font-family:inherit;font-size:12px;border:1px solid var(--fx-border-default);border-radius:var(--fx-radius-sm);background:var(--fx-surface-background);cursor:pointer">Editar</button><button type="button" data-action="excluir" style="padding:4px 10px;font-family:inherit;font-size:12px;border:1px solid #fecaca;border-radius:var(--fx-radius-sm);background:#fef2f2;color:#dc2626;cursor:pointer">Excluir</button></span></fx-cell></fx-column></fx-table>\n\t\t\t<p class="small-note fx-action-log">*Clique em <b>Editar</b>/<b>Excluir</b>: a tabela emite <code>fx-table-action</code> com <code>{ action, row, index }</code> — o método do app é chamado no handler do evento (Vue: <code>@fx-table-action</code>). O badge muda de cor por <code>{{ row.status }}</code> e as classes/estilos do documento valem dentro da célula (HTML injetado no light DOM via <code>&lt;slot&gt;</code>).</p>`,
 			`<h4>Forma legada com &lt;template&gt; (apenas HTML puro)</h4><fx-table data="${small}"><fx-column field="nome" header="Nome"></fx-column><fx-column field="salario" header="Salário"><template>R$ {{ value | number }}</template></fx-column></fx-table>`,
 			`<h4>Carregando (atributo loading — para buscas sob demanda)</h4><fx-table data="${small}" loading>${cols}</fx-table>`,
 			`<h4>Arredondamento: none (reto) · sm · md · lg</h4><div style="display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${["none", "sm", "md", "lg"]
@@ -255,12 +260,6 @@ export const tableDoc: ComponentDoc = {
 			desc: "Total de registros no servidor (usado pelo pager em modo lazy).",
 		},
 		{
-			name: "toolbar",
-			type: "string",
-			default: "''",
-			desc: "Referência ao markup da toolbar declarado fora da tabela (`#id` ou `id`). Útil em React/Angular. Sem o atributo, use <fx-toolbar> como filho direto.",
-		},
-		{
 			name: "loading",
 			type: "boolean",
 			default: "false",
@@ -330,7 +329,12 @@ export const tableDoc: ComponentDoc = {
 		{
 			name: "fx-table-row-click",
 			type: `CustomEvent<{ row: any; index: number }>`,
-			desc: "Clique na linha. Vue: `@fx-table-row-click` · React: `onfx-table-row-click`.",
+			desc: "Clique na linha. Não é emitido quando o clique é numa ação declarativa (data-action). Vue: `@fx-table-row-click` · React: `onfx-table-row-click`.",
+		},
+		{
+			name: "fx-table-action",
+			type: `CustomEvent<{ action: string; row: any; index: number | null }>`,
+			desc: "Clique num elemento com <code>data-action</code> dentro do HTML personalizado de uma célula (<code>&lt;fx-cell&gt;</code>). Como o conteúdo da célula é texto cru re-criado no shadow root, listeners do framework (<code>@click</code> do Vue) não se aplicam a ele — declare a ação e trate o evento: <code>&lt;button data-action=\"editar\"&gt;</code> + <code>@fx-table-action=\"onAction\"</code> (Vue) / <code>onfx-table-action</code> (React). O <code>row</code>/<code>index</code> identificam a linha clicada.",
 		},
 	],
 	slots: [
@@ -339,12 +343,8 @@ export const tableDoc: ComponentDoc = {
 			desc: "Template HTML da célula da coluna. <b>Só funciona dentro de <fx-table></b>, como filho direto de <fx-column> — fora da tabela a tag é inerte. <b>Forma recomendada</b>: <fx-cell> é uma tag própria, sem significado especial para Vue, React, Angular ou Svelte — ao contrário de <template>, que esses frameworks interceptam e deixam a célula vazia. Aceita expressões {{ }} com pipes (currency, date, dateTime, number), condicionais ternários e acesso a row.campo. <b>O conteúdo é texto cru</b>: cada framework precisa neutralizar a própria sintaxe de template (veja <i>Regras por framework</i>). Ex.: <fx-cell v-pre>R$ {{ value | currency }}</fx-cell>",
 		},
 		{
-			name: "fx-column template=\"#id\"",
-			desc: "Aponta a coluna para um elemento de template declarado fora da tabela (<template id=\"…\">). Útil em React/Angular, onde é mais simples manter o markup num único lugar. Aceita #id ou id; se o id não existir, cai para o conteúdo direto.",
-		},
-		{
 			name: "fx-column > <template> (legado)",
-			desc: "Forma antiga, ainda suportada em HTML puro. Não use em Vue/React: o compilador transforma <template> em bloco e o innerHTML chega vazio.",
+			desc: "Forma antiga, ainda suportada em HTML puro — declarada DENTRO da coluna (o padrão template=\"#id\", com template solto fora da tabela, foi removido). Não use em Vue/React: o compilador transforma <template> em bloco e o innerHTML chega vazio.",
 		},
 		{
 			name: "fx-column > conteúdo",

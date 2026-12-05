@@ -34,7 +34,7 @@ const componentDirs = readdirSync(resolve(root, 'src/components'), { withFileTyp
   .map((d) => d.name);
 
 /** Subtags extras registradas manualmente (auto-import.ts) fora dos diretórios. */
-const extraTags = ['fx-accordion-panel', 'fx-column', 'fx-cell', 'fx-toolbar'];
+const extraTags = ['fx-accordion-header', 'fx-accordion-panel', 'fx-column', 'fx-cell', 'fx-toolbar'];
 
 /**
  * Tags que não recebem props/JSX próprios.
