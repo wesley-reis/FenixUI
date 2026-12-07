@@ -23,3 +23,25 @@ export function isDomAvailable(): boolean {
     typeof CustomEvent !== 'undefined'
   );
 }
+
+/**
+ * Existe algum ancestral com `overflow` que recortaria um elemento posicionado
+ * (`absolute`/`fixed`) filho dele?
+ *
+ * Usado pelas camadas flutuantes (tooltip, select) para decidir quando trocar
+ * o posicionamento para `position: fixed` a partir do `getBoundingClientRect()`
+ * do alvo — imune ao clipping de `overflow: hidden|clip|auto|scroll|overlay`.
+ *
+ * A checagem é defensiva: em jsdom `getComputedStyle` pode devolver vazio, e aí
+ * o modo histórico (fluxo normal/absoluto) é mantido — nada quebra nos testes.
+ */
+export function hasClippingAncestor(el: HTMLElement): boolean {
+  let node = el.parentElement;
+  while (node && node !== document.body && node !== document.documentElement) {
+    const cs = getComputedStyle(node);
+    const overflow = `${cs.overflow}${cs.overflowX}${cs.overflowY}`;
+    if (/(hidden|clip|auto|scroll|overlay)/.test(overflow)) return true;
+    node = node.parentElement;
+  }
+  return false;
+}

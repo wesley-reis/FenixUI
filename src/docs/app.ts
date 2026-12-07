@@ -564,8 +564,14 @@ fx-table { --fx-table-text: #0f172a; }    /* só nesta tabela */`)}
     <a href="#/component-vars">Variáveis de componente</a>.</div>
     <h3>Crie seu próprio tema</h3>
     <p>Personalize as cores, veja o preview ao vivo nos componentes abaixo e <strong>baixe o preset</strong>
-    com o nome que escolher. O arquivo <code class="inline">.fenix-preset.json</code> pode ser carregado na
-    aplicação via <code class="inline">defineCustomPreset()</code>.</p>
+    com o nome que escolher. O arquivo <code class="inline">.fenix-preset.json</code> baixado é o
+    <strong>modelo completo</strong> — todos os grupos de tokens (<code class="inline">color</code>,
+    <code class="inline">surface</code>, <code class="inline">text</code>, <code class="inline">border</code>,
+    <code class="inline">font</code>, <code class="inline">space</code>, <code class="inline">radius</code>,
+    <code class="inline">size</code>, <code class="inline">shadow</code>, <code class="inline">motion</code>,
+    <code class="inline">effect</code>, <code class="inline">table</code> e <code class="inline">z</code>) — e pode
+    ser carregado na aplicação via <code class="inline">defineCustomPreset()</code>. Remova as chaves que não
+    quiser fixar para o tema continuar acompanhando claro/escuro.</p>
     <div class="demo">
       <div class="demo-controls" style="border:none">
         <label>Nome do tema: <fx-input id="cp-name" value="meu-tema"></fx-input></label>
@@ -885,8 +891,12 @@ function setupCustomBuilder(): void {
     const nameInput = document.getElementById('cp-name') as HTMLInputElement;
     const labelInput = document.getElementById('cp-label') as HTMLInputElement;
     const name = slugify(nameInput.value || 'meu-tema');
-    const preset = defineCustomPreset(name, labelInput.value || name, readCustomTokens());
-    downloadPreset(preset);
+    const label = labelInput.value || name;
+    const overrides = readCustomTokens();
+    // Registro no seletor: overrides PARCIAIS (acompanham claro/escuro).
+    defineCustomPreset(name, label, overrides);
+    // Arquivo baixado: modelo COMPLETO (todas as configurações disponíveis).
+    downloadPreset({ name, label, tokens: buildCompleteTokens(overrides) });
 
     // aparece no seletor global imediatamente
     currentPreset = name;
@@ -895,7 +905,7 @@ function setupCustomBuilder(): void {
     if (thPreset) thPreset.value = name;
 
     const status = document.getElementById('cp-status')!;
-    status.textContent = `✅ "${labelInput.value}" registrado e baixado como ${name}.fenix-preset.json`;
+    status.textContent = `✅ "${label}" registrado e baixado como ${name}.fenix-preset.json (modelo completo)`;
   });
 
   paintCustomPreview();
@@ -2652,15 +2662,40 @@ function readDrawerCustomTokens(): DeepPartial<FenixTokens> {
   };
 }
 
-/** Gera o JSON formatado do preset atual para exibição na aba "Preset". */
+/**
+ * Modelo COMPLETO de tokens para EXPORTAÇÃO (arquivo baixado / JSON da aba
+ * "Preset"). Parte de TODOS os grupos/chaves de `defaultTokens` e aplica por
+ * cima os overrides atuais do customizador — assim o preset traz todas as
+ * configurações disponíveis como ponto de partida editável.
+ *
+ * Os anéis de validação (`effect.error-ring`/`success-ring`) ficam de fora:
+ * são DERIVADOS de `effect.focus-ring` (desligar o foco desliga os anéis), e
+ * fixá-los no preset quebraria essa derivação.
+ *
+ * O preview ao vivo e o registro no seletor continuam usando os overrides
+ * PARCIAIS (`readDrawerCustomTokens`/`readCustomTokens`), que acompanham
+ * automaticamente claro/escuro.
+ */
+function buildCompleteTokens(overrides: DeepPartial<FenixTokens>): DeepPartial<FenixTokens> {
+  const base = JSON.parse(JSON.stringify(defaultTokens)) as Record<string, Record<string, string>>;
+  if (base.effect) {
+    delete base.effect['error-ring'];
+    delete base.effect['success-ring'];
+  }
+  for (const [group, values] of Object.entries(overrides)) {
+    base[group] = { ...(base[group] ?? {}), ...(values as Record<string, string>) };
+  }
+  return base as unknown as DeepPartial<FenixTokens>;
+}
+
+/** Gera o JSON (modelo completo) do preset atual para a aba "Preset". */
 function buildPresetJson(): string {
-  const tokens = readDrawerCustomTokens();
+  const tokens = buildCompleteTokens(readDrawerCustomTokens());
   const nameInput = document.getElementById('drawer-name') as HTMLInputElement;
   const labelInput = document.getElementById('drawer-label') as HTMLInputElement;
   const name = slugify(nameInput?.value || 'meu-tema');
   const label = labelInput?.value || name;
-  const preset = defineCustomPreset(name, label, tokens);
-  return JSON.stringify({ $schema: 'fenix-preset/v1', ...preset }, null, 2);
+  return JSON.stringify({ $schema: 'fenix-preset/v1', name, label, tokens }, null, 2);
 }
 
 /** Atualiza o preview ao vivo no drawer. */
@@ -2816,6 +2851,15 @@ function buildThemeDrawerHtml(): string {
             <label>Rótulo</label>
             <fx-input id="drawer-label" value="✨ Meu Tema"></fx-input>
           </div>
+          <p style="margin:0 0 8px;font-size:.8rem;color:var(--fx-text-muted)">
+            O JSON abaixo é o <strong>modelo completo</strong>: traz todos os grupos de tokens
+            (<code class="inline">color</code>, <code class="inline">surface</code>, <code class="inline">text</code>,
+            <code class="inline">border</code>, <code class="inline">font</code>, <code class="inline">space</code>,
+            <code class="inline">radius</code>, <code class="inline">size</code>, <code class="inline">shadow</code>,
+            <code class="inline">motion</code>, <code class="inline">effect</code>, <code class="inline">table</code> e
+            <code class="inline">z</code>) com os valores atuais já editados. Para um preset que acompanhe
+            claro/escuro, remova as chaves que não quiser fixar.
+          </p>
           <h4 style="margin:16px 0 8px;font-size:.85rem;color:var(--fx-text-muted)">Preset gerado</h4>
           <pre class="preset-json" id="drawer-preset-json">${esc(buildPresetJson())}</pre>
           <div class="drawer-footer" style="border-top:none;padding-top:0;margin-top:12px">
@@ -2889,12 +2933,16 @@ function initDrawerControls(): void {
     const nameInput = document.getElementById('drawer-name') as HTMLInputElement;
     const labelInput = document.getElementById('drawer-label') as HTMLInputElement;
     const name = slugify(nameInput?.value || 'meu-tema');
-    const preset = defineCustomPreset(name, labelInput?.value || name, readDrawerCustomTokens());
-    downloadPreset(preset);
+    const label = labelInput?.value || name;
+    const overrides = readDrawerCustomTokens();
+    // Registro no seletor: overrides PARCIAIS (acompanham claro/escuro).
+    defineCustomPreset(name, label, overrides);
+    // Arquivo baixado: modelo COMPLETO (todas as configurações disponíveis).
+    downloadPreset({ name, label, tokens: buildCompleteTokens(overrides) });
     currentPreset = name;
     syncHeaderControls(name, currentMode);
     const status = document.getElementById('drawer-status');
-    if (status) status.textContent = `✅ Baixado como ${name}.fenix-preset.json`;
+    if (status) status.textContent = `✅ Baixado como ${name}.fenix-preset.json (modelo completo)`;
   });
   updateDrawerPresetJson();
 }

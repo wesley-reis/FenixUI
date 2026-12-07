@@ -24,6 +24,33 @@ const DEFAULT_CONFIG: FxTooltipConfig = {
   html: false,
 };
 
+const TOOLTIP_GAP = 6;
+const VIEWPORT_MARGIN = 8;
+const TOOLTIP_LAYER_ID = 'fx-tooltip-layer';
+
+/**
+ * Layer único no <body> onde as bolhas vivem.
+ *
+ * Fica fora de qualquer ancestral com `overflow` e de contextos de empilhamento
+ * do alvo — por isso a dica nunca é recortada nem altera o layout/posição do
+ * elemento em que a diretiva foi aplicada (ex.: um ícone).
+ */
+function getTooltipLayer(): HTMLElement {
+  let layer = document.getElementById(TOOLTIP_LAYER_ID);
+  if (!layer) {
+    layer = document.createElement('div');
+    layer.id = TOOLTIP_LAYER_ID;
+    layer.setAttribute('data-fx-tooltip-layer', '');
+    const s = layer.style;
+    s.position = 'fixed';
+    s.inset = '0';
+    s.pointerEvents = 'none';
+    s.zIndex = 'var(--fx-z-tooltip, 1300)';
+    (document.body ?? document.documentElement).appendChild(layer);
+  }
+  return layer;
+}
+
 /**
  * Classe que gerencia o comportamento de tooltip em um elemento.
  */
@@ -33,6 +60,7 @@ class TooltipBehavior {
   private config: FxTooltipConfig;
   private showTimeout: number | null = null;
   private hideTimeout: number | null = null;
+  private visible = false;
 
   constructor(element: HTMLElement) {
     this.element = element;
@@ -49,15 +77,16 @@ class TooltipBehavior {
   }
 
   private init(): void {
-    const computedStyle = window.getComputedStyle(this.element);
-    if (computedStyle.position === 'static') {
-      this.element.style.position = 'relative';
-    }
+    // NÃO altera o elemento-alvo (nada de `element.style.position`): a bolha
+    // vive num layer no <body>. Aplicar a diretiva nunca move o elemento —
+    // é isso que mantém o ícone/botão exatamente onde estava.
     this.createTooltipElement();
     this.element.addEventListener('mouseenter', this.show);
     this.element.addEventListener('mouseleave', this.hide);
     this.element.addEventListener('focus', this.show);
     this.element.addEventListener('blur', this.hide);
+    window.addEventListener('scroll', this.reposition, true);
+    window.addEventListener('resize', this.reposition);
   }
 
   private createTooltipElement(): void {
@@ -72,7 +101,7 @@ class TooltipBehavior {
     } else {
       this.tooltipElement.textContent = content;
     }
-    this.element.appendChild(this.tooltipElement);
+    getTooltipLayer().appendChild(this.tooltipElement);
   }
 
   private show = (): void => {
@@ -81,9 +110,10 @@ class TooltipBehavior {
       this.hideTimeout = null;
     }
     this.showTimeout = window.setTimeout(() => {
-      if (this.tooltipElement) {
-        this.tooltipElement.classList.add('fx-tooltip-visible');
-      }
+      if (!this.tooltipElement) return;
+      this.positionBubble();
+      this.tooltipElement.classList.add('fx-tooltip-visible');
+      this.visible = true;
     }, 100);
   };
 
@@ -96,8 +126,66 @@ class TooltipBehavior {
       if (this.tooltipElement) {
         this.tooltipElement.classList.remove('fx-tooltip-visible');
       }
+      this.visible = false;
     }, 50);
   };
+
+  /** Reposiciona enquanto visível (scroll interno, resize). */
+  private reposition = (): void => {
+    if (this.visible) this.positionBubble();
+  };
+
+  /**
+   * Posiciona a bolha com `position: fixed` a partir do rect do alvo.
+   *
+   * A bolha vive no layer do <body>, então coordenadas fixas são relativas à
+   * viewport e ignoram qualquer `overflow` do ancestral — e o elemento-alvo
+   * permanece intocado (nada de `position: relative` injetado).
+   */
+  private positionBubble(): void {
+    const bubble = this.tooltipElement;
+    if (!bubble) return;
+    const anchor = this.element.getBoundingClientRect();
+    const bw = bubble.offsetWidth;
+    const bh = bubble.offsetHeight;
+    const gap = TOOLTIP_GAP;
+    const margin = VIEWPORT_MARGIN;
+
+    let left = 0;
+    let top = 0;
+    switch (this.config.position) {
+      case 'bottom':
+        left = anchor.left + anchor.width / 2 - bw / 2;
+        top = anchor.bottom + gap;
+        break;
+      case 'left':
+        left = anchor.left - gap - bw;
+        top = anchor.top + anchor.height / 2 - bh / 2;
+        break;
+      case 'right':
+        left = anchor.right + gap;
+        top = anchor.top + anchor.height / 2 - bh / 2;
+        break;
+      case 'top':
+      default:
+        left = anchor.left + anchor.width / 2 - bw / 2;
+        top = anchor.top - gap - bh;
+        break;
+    }
+
+    // Mantém a bolha dentro da viewport.
+    left = Math.max(margin, Math.min(left, window.innerWidth - bw - margin));
+    top = Math.max(margin, Math.min(top, window.innerHeight - bh - margin));
+
+    bubble.style.left = `${Math.round(left)}px`;
+    bubble.style.top = `${Math.round(top)}px`;
+
+    // Seta aponta para o centro do alvo (mesmo após o clamp).
+    const centerX = anchor.left + anchor.width / 2;
+    const centerY = anchor.top + anchor.height / 2;
+    bubble.style.setProperty('--fx-tooltip-arrow-x', `${Math.round(Math.max(12, Math.min(centerX - left, bw - 12)))}px`);
+    bubble.style.setProperty('--fx-tooltip-arrow-y', `${Math.round(Math.max(12, Math.min(centerY - top, bh - 12)))}px`);
+  }
 
   public update(): void {
     this.config = this.parseConfig();
@@ -105,6 +193,7 @@ class TooltipBehavior {
       this.tooltipElement.remove();
       this.tooltipElement = null;
     }
+    this.visible = false;
     this.createTooltipElement();
   }
 
@@ -113,8 +202,11 @@ class TooltipBehavior {
     this.element.removeEventListener('mouseleave', this.hide);
     this.element.removeEventListener('focus', this.show);
     this.element.removeEventListener('blur', this.hide);
+    window.removeEventListener('scroll', this.reposition, true);
+    window.removeEventListener('resize', this.reposition);
     if (this.showTimeout) clearTimeout(this.showTimeout);
     if (this.hideTimeout) clearTimeout(this.hideTimeout);
+    this.visible = false;
     if (this.tooltipElement) {
       this.tooltipElement.remove();
       this.tooltipElement = null;
@@ -313,6 +405,8 @@ class FxTooltipManager {
       this.injectedStyles.remove();
       this.injectedStyles = null;
     }
+    // Remove o layer das bolhas (elas vivem no <body>, fora do alvo).
+    document.getElementById(TOOLTIP_LAYER_ID)?.remove();
     FxTooltipManager.instance = null;
   }
 }
@@ -322,12 +416,8 @@ class FxTooltipManager {
  */
 function getTooltipStyles(): string {
   return /* css */ `
-    [fx-tooltip] {
-      position: relative;
-    }
-
     .fx-tooltip-bubble {
-      position: absolute;
+      position: fixed;
       background: var(--fx-text-default, #1e293b);
       color: var(--fx-surface-background, #fff);
       font-family: var(--fx-font-family, system-ui, -apple-system, sans-serif);
@@ -344,7 +434,7 @@ function getTooltipStyles(): string {
       opacity: 0;
       visibility: hidden;
       transition: opacity var(--fx-motion-duration-fast, 150ms) var(--fx-motion-easing, ease);
-      z-index: var(--fx-z-tooltip, 1050);
+      z-index: var(--fx-z-tooltip, 1300);
       pointer-events: none;
     }
 
@@ -353,68 +443,33 @@ function getTooltipStyles(): string {
       visibility: visible;
     }
 
-    .fx-tooltip-top {
-      bottom: calc(100% + 6px);
-      left: 50%;
-      transform: translateX(-50%);
+    .fx-tooltip-bubble::after {
+      content: '';
+      position: absolute;
+      border: 5px solid transparent;
     }
     .fx-tooltip-top::after {
-      content: '';
-      position: absolute;
       top: 100%;
-      left: 50%;
+      left: var(--fx-tooltip-arrow-x, 50%);
       transform: translateX(-50%);
-      border: 5px solid transparent;
       border-top-color: var(--fx-text-default, #1e293b);
     }
-
-    .fx-tooltip-bottom {
-      top: calc(100% + 6px);
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: auto;
-    }
     .fx-tooltip-bottom::after {
-      content: '';
-      position: absolute;
       bottom: 100%;
-      left: 50%;
+      left: var(--fx-tooltip-arrow-x, 50%);
       transform: translateX(-50%);
-      border: 5px solid transparent;
       border-bottom-color: var(--fx-text-default, #1e293b);
     }
-
-    .fx-tooltip-left {
-      right: calc(100% + 6px);
-      top: 50%;
-      transform: translateY(-50%);
-      left: auto;
-      bottom: auto;
-    }
     .fx-tooltip-left::after {
-      content: '';
-      position: absolute;
-      top: 50%;
       left: 100%;
+      top: var(--fx-tooltip-arrow-y, 50%);
       transform: translateY(-50%);
-      border: 5px solid transparent;
       border-left-color: var(--fx-text-default, #1e293b);
     }
-
-    .fx-tooltip-right {
-      left: calc(100% + 6px);
-      top: 50%;
-      transform: translateY(-50%);
-      right: auto;
-      bottom: auto;
-    }
     .fx-tooltip-right::after {
-      content: '';
-      position: absolute;
-      top: 50%;
       right: 100%;
+      top: var(--fx-tooltip-arrow-y, 50%);
       transform: translateY(-50%);
-      border: 5px solid transparent;
       border-right-color: var(--fx-text-default, #1e293b);
     }
   `;
