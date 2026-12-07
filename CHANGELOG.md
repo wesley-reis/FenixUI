@@ -85,6 +85,15 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 
 ### Adicionado
 
+- **Documentação · construtor de tema: preset exportado com TODAS as configurações**:
+  o arquivo `.fenix-preset.json` baixado (página Temas e aba Preset do drawer) e o
+  JSON exibido agora trazem **todos** os grupos de tokens (`color`, `surface`,
+  `text`, `border`, `font`, `space`, `radius`, `size`, `shadow`, `motion`,
+  `effect`, `table`, `z`) como modelo completo, já com os valores escolhidos no
+  customizador. O preview ao vivo e o preset registrado no seletor continuam
+  **parciais** (acompanham claro/escuro); os anéis de validação
+  (`effect.error-ring`/`success-ring`) ficam de fora por serem derivados de
+  `effect.focus-ring`.
 - **`fx-table` — ações declarativas nas células (`data-action` → `fx-table-action`)**:
   o HTML personalizado do `<fx-cell>` é texto cru re-criado no shadow root, então
   listeners do framework (`@click` do Vue) não se aplicam a ele. Agora qualquer
@@ -136,6 +145,20 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 
 ### Corrigido
 
+- **`fx-tooltip` / diretiva `fx-tooltip` recortados por ancestral com `overflow: hidden`**:
+  a dica era `position: absolute` dentro do elemento e era cortada por qualquer
+  ancestral com overflow (card, container com scroll). A diretiva agora renderiza
+  a bolha num **layer no `<body>`** com `position: fixed` (coordenadas do
+  `getBoundingClientRect()` do alvo, com clamp na viewport e reposicionamento em
+  scroll/resize); o componente `<fx-tooltip>` detecta o ancestral com overflow e
+  troca para `fixed`, preservando `::part(bubble)`. A dica aparece inteira mesmo
+  dentro de `overflow: hidden`.
+- **Diretiva `fx-tooltip` movia o elemento-alvo (ex.: ícone)**: `init()` injetava
+  `position: relative` no próprio elemento e a bolha era filha dele — o que mudava
+  o layout/posição do ícone. A diretiva deixou de tocar no estilo do alvo: a bolha
+  vive no layer do `<body>` (`data-fx-tooltip-layer`, token `--fx-z-tooltip`).
+- **Novo token `z.tooltip` (`--fx-z-tooltip`, padrão 1300)** para a camada das dicas
+  (topo da pilha — acima de modais e toasts, para a dica aparecer também dentro de dialogs).
 - **`fx-accordion-header` ausente nas tipagens Vue/IntelliSense**: a tag não
   aparecia no autocomplete/validação de templates (Volar) porque faltava em
   `GlobalComponents` e `IntrinsicElementAttributes` (`src/core/vue.ts`) e no

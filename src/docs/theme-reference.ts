@@ -142,6 +142,7 @@ export const TOKEN_DESCRIPTIONS: Record<string, string> = {
 	'z.base': 'Camada base do conteúdo.',
 	'z.overlay': 'Overlay desfocado dos drawers — abaixo dos painéis modais.',
 	'z.dropdown': 'Painéis de select/autocomplete e popovers.',
+	'z.tooltip': 'Dicas (tooltip) em camada própria — topo da pilha, acima de dropdowns e modais.',
 	'z.modal': 'Painéis de diálogos e drawers (acima do overlay).',
 	'z.toast': 'Notificações de toast — acima de modais e overlays.',
 };

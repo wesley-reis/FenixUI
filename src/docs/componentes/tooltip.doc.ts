@@ -44,6 +44,11 @@ document.body.appendChild(tip);</code></pre>
 				<p>Na forma de componentes o conteúdo é o slot padrão: <code>&lt;fx-tooltip content="Salvar" position="bottom"&gt;…&lt;/fx-tooltip&gt;</code>. Na diretiva (<code>fx-tooltip="…"</code>) o conteúdo e a posição vêm dos atributos <code>fx-tooltip</code>, <code>fx-tooltip-position</code> e <code>fx-tooltip-html</code>.</p>
 			`,
 		},
+		{
+			title: "Independência de layout (overflow)",
+			html: `<p>A dica é renderizada numa <b>camada própria no <code>&lt;body&gt;</code></b> com <code>position: fixed</code>, então aparece inteira mesmo quando um ancestral tem <code>overflow: hidden</code> (card, container com scroll). A seta é reposicionada para apontar ao centro do alvo e a dica acompanha scroll/resize.</p>
+				<p>A diretiva <code>fx-tooltip</code> também <b>não altera</b> o elemento-alvo — não injeta <code>position</code> nem a bolha como filho —, mantendo ícones e botões exatamente na posição original.</p>`,
+		},
 	],
 	initNote: "O componente <fx-tooltip> funciona automaticamente com o import. A diretiva (atributo fx-tooltip='texto') requer inicialização explícita: chame <code>defineFxTooltipDirective()</code> uma vez na aplicação para ativar o MutationObserver que observa elementos com o atributo fx-tooltip. O observer trabalha em lote (um passe por frame), então em listas dinâmicas um tooltip recém-inserido pode aparecer no frame seguinte. Para desligar a diretiva e liberar listeners, chame <code>destroyFxTooltipDirective()</code>.",
 	demoHtml: (a) =>
