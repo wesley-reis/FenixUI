@@ -236,6 +236,12 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 - **`destroyFxTooltipDirective()`** passou a limpar de verdade: remove o layer, o
   `<style>` compartilhado e os listeners de `scroll`/`resize`, e não instancia o
   manager quando a diretiva nunca foi inicializada (importante no HMR do Vue).
+- **`fx-table` — cabeçalho e linha de filtros desalinhados com as colunas**: o
+  `<th>` era omitido para colunas sem `header` e a linha de filtros só gerava
+  célula para as colunas `filterable` — com colunas mistas, o título (e o input
+  de filtro) aparecia sob a coluna errada. Agora as duas linhas são **1:1** com
+  as colunas (célula vazia quando não há título/filtro), o que também mantém o
+  `<colgroup>` alinhado com o corpo.
 
 ### Adicionado
 
@@ -249,6 +255,16 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
   componente e diretiva — uma única fonte para os dois caminhos.
 - **`hasFixedContainingBlockAncestor()`** em `src/core/dom.ts` (detecção de
   containing block para `fixed`), com teste próprio.
+- **`fx-table` — largura das colunas em três caminhos**: novo `<colgroup>` 1:1
+  com as colunas, alimentado por `width`/`min-width` na `<fx-column>`
+  (`width="240"` vira `240px`; aceita `30%`, `12rem`, `max-content`…; `min-width`
+  vai inline em `th`/`td` porque `<col>` não honra a propriedade). Cada coluna
+  passa a publicar parts por campo — `::part(col-nome)`, `::part(header-nome)` e
+  `::part(cell-nome)` — então o CSS/Tailwind do app consegue mirar uma coluna
+  específica, inclusive a largura, **sem** atributo. Para as larguras serem
+  determinísticas, o novo atributo `fixed-layout` (ou o token
+  `--fx-table-layout: fixed`) liga `table-layout: fixed`; no padrão `auto` o
+  navegador continua dimensionando pelo conteúdo.
 
 ## [2.0.0] — 2026-11-10
 

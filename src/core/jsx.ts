@@ -280,6 +280,12 @@ export interface FxTableProps extends FxElementProps, FxEventHandlers<'fx-table'
   radius?: FxTableRadius;
   /** Remove apenas as bordas laterais, mantendo topo e base. */
   'no-borders-x'?: boolean;
+  /**
+   * `table-layout: fixed`: respeita as larguras declaradas em
+   * `<fx-column width>` / `::part(col-campo)`. Sem ele o navegador
+   * dimensiona pelo conteúdo e a largura é apenas uma sugestão.
+   */
+  'fixed-layout'?: boolean;
 }
 /**
  * <fx-column> — declaração de coluna (light DOM do <fx-table>).
@@ -294,6 +300,14 @@ export interface FxColumnProps extends FxElementProps {
   sortable?: boolean;
   filterable?: boolean;
   align?: 'left' | 'center' | 'right' | 'justify' | 'start' | 'end';
+  /**
+   * Largura da coluna (vai para o `<col>` interno): `240` vira `240px`;
+   * aceita também `30%`, `12rem`, `max-content`… Determinístico com
+   * `fixed-layout` no `<fx-table>`; sem ele é uma sugestão ao layout auto.
+   */
+  width?: string;
+  /** Piso de largura, aplicado inline nas células (`<col>` ignora min-width). */
+  'min-width'?: string;
 }
 /**
  * <fx-cell> — template de renderização de uma célula do <fx-table>.
