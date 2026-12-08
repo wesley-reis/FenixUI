@@ -57,10 +57,38 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          registry-url: 'https://registry.npmjs.org'
+          # ⚠️ registry-url NÃO é definido de propósito.
+          # actions/setup-node gravaria //registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}
+          # no ~/.npmrc e, sem NODE_AUTH_TOKEN (fluxo OIDC), o npm entende que a auth
+          # já está configurada e NUNCA faz o exchange OIDC → ENEEDAUTH / E404.
+          # Ver: actions/setup-node#1551. registry.npmjs.org já é o default do npm.
       
       - name: Install dependencies
         run: npm ci
+
+      - name: Ensure npm CLI supports Trusted Publishing (>= 11.5.1)
+        # Piso mínimo do npm CLI para o exchange OIDC. A imagem do runner pode
+        # trazer uma versão antiga do npm e o publish falharia sem mensagem clara.
+        # (dist-tags via OIDC exigem 11.21.0+, mas o workflow não usa `npm dist-tag`.)
+        run: |
+          npm install -g npm@latest
+          export NPM_CLI_VERSION="$(npm --version)"
+          echo "npm CLI: $NPM_CLI_VERSION"
+          node -e '
+            const need = [11, 5, 1];
+            const raw = String(process.env.NPM_CLI_VERSION || "0.0.0");
+            const cur = raw.split(".").map((n) => parseInt(n, 10) || 0);
+            const ok =
+              cur[0] > need[0] ||
+              (cur[0] === need[0] &&
+                (cur[1] > need[1] ||
+                  (cur[1] === need[1] && cur[2] >= need[2])));
+            if (!ok) {
+              console.error("npm " + raw + " < 11.5.1 — Trusted Publishing (OIDC) requer npm >= 11.5.1");
+              process.exit(1);
+            }
+            console.log("npm " + raw + " suporta Trusted Publishing (OIDC)");
+          '
       
       - name: Run typecheck
         run: npm run typecheck
@@ -100,32 +128,59 @@ jobs:
       
       - name: Publish to npm (Trusted Publishing — sem token estático)
         if: steps.check.outputs.already_published != 'true'
-        # Autentica via OIDC automaticamente (Trusted Publishing).
-        # Tolerante a "race condition": se a versão estiver em staged/validating
-        # no npm (invisível para npm view), o publish falha com E409 — nesse caso
-        # aguardamos e verificamos novamente; se a versão existir, tratamos como sucesso.
+        # Autentica via OIDC automaticamente (Trusted Publishing). Nenhum token
+        # estático (NPM_TOKEN / _authToken) é usado em nenhum ponto da esteira,
+        # portanto a restrição da npm a tokens bypass-2FA (Jan/2027) não se aplica.
+        #
+        # Tolerância a "race condition": se a versão já existir (ou estiver
+        # staged/validating, invisível para `npm view`), o publish falha com
+        # E409/EPUBLISHCONFLICT — nesse caso confirmamos no registry e tratamos
+        # como sucesso. Qualquer outro erro é falha REAL e aborta o job:
+        #   ENEEDAUTH / E404  → o exchange OIDC não engatou
+        #   E_STAGE_REQUIRED  → trusted publisher em modo stage-only (exige 2FA humano)
         run: |
           TAG="${{ inputs.tag || 'latest' }}"
           VERSION=$(node -p "require('./package.json').version")
           echo "📦 Publishing @wrrdev/fenix-ui@$VERSION with tag: $TAG"
-          echo "🔐 Using Trusted Publishing (OIDC) — no static token needed"
+          echo "🔐 Trusted Publishing (OIDC) — npm $(npm --version), sem token estático"
 
-          if npm publish --access public --tag "$TAG" --provenance; then
+          if npm publish --access public --tag "$TAG" --provenance > publish.log 2>&1; then
+            cat publish.log
             echo "✅ Published successfully"
             exit 0
           fi
 
-          echo "⚠️ Publish failed — checking if version is staged/validating on npm..."
-          for i in 1 2 3 4; do
-            sleep 30
-            echo "🔍 Attempt $i: checking npm registry..."
-            if npm view "@wrrdev/fenix-ui@$VERSION" version 2>/dev/null; then
-              echo "✅ Version $VERSION exists on npm (was staged/validating) — treating as success"
-              exit 0
-            fi
-          done
+          echo "---- npm publish output ----"
+          cat publish.log
+          echo "----------------------------"
 
-          echo "❌ Publish failed and version not found after retries"
+          if grep -q 'E_STAGE_REQUIRED' publish.log; then
+            echo "❌ O trusted publisher está configurado como *stage-only*."
+            echo "   A versão foi apenas staged e precisa de aprovação manual com 2FA:"
+            echo "   npm stage approve <stage-id> --otp <code>   (OIDC não faz isso)."
+            echo "   Ajuste em npmjs.com → package → Settings → Trusted publishing."
+            exit 1
+          fi
+
+          if grep -Eq 'E409|EPUBLISHCONFLICT' publish.log; then
+            echo "⚠️ Conflito: versão já existe/staged — verificando o registry..."
+            for i in 1 2 3 4; do
+              sleep 30
+              echo "🔍 Attempt $i: checking npm registry..."
+              if npm view "@wrrdev/fenix-ui@$VERSION" version 2>/dev/null; then
+                echo "✅ Version $VERSION já existe no npm — nada a publicar"
+                exit 0
+              fi
+            done
+            echo "❌ Conflito reportado, mas $VERSION não apareceu no registry após as tentativas"
+            exit 1
+          fi
+
+          echo "❌ Publish falhou com erro que NÃO é de conflito (log acima)."
+          echo "   ENEEDAUTH/E404 → o exchange OIDC não engatou. Confira:"
+          echo "   - trusted publisher no npmjs.com (repo, workflow e environment batem?)"
+          echo "   - ausência de linha _authToken no ~/.npmrc (não use registry-url no setup-node)"
+          echo "   - permissão id-token: write no job"
           exit 1
       
       - name: Skip publish (version already exists)
