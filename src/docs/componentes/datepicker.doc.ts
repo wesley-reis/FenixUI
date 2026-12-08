@@ -190,5 +190,37 @@ export const datepickerDoc: ComponentDoc = {
 			desc: "Emitido no modo free-text quando o texto digitado é rejeitado (formato/data real/min-max). Vue: `@fx-datepicker-invalid` · React: `onfx-datepicker-invalid`.",
 		},
 	],
+	cssVars: [
+		{
+			name: "--fx-datepicker-width",
+			type: "largura CSS",
+			default: "150px",
+			desc: "Largura do campo (aplicada no host). É o <b>tamanho confortável</b>, não um piso: <code>style</code>, classes do app/Tailwind (ex.: <code>w-32</code>, <code>w-full</code>) vencem para cima ou para baixo.",
+		},
+		{
+			name: "--fx-datepicker-width-sm / -lg",
+			type: "largura CSS",
+			default: "180px / 220px",
+			desc: "Largura padrão nos tamanhos sm e lg.",
+		},
+		{
+			name: "--fx-datepicker-width-range / -multiple",
+			type: "largura CSS",
+			default: "250px / 220px",
+			desc: "Largura padrão nos modos <code>range</code> e <code>multiple</code> (e <code>-range-lg</code>/<code>-multiple-lg</code> para lg: 360px/320px).",
+		},
+		{
+			name: "--fx-datepicker-width-datetime / -time",
+			type: "largura CSS",
+			default: "250px / 150px",
+			desc: "Largura padrão com hora (<code>show-time</code>/<code>picker=\"datetime\"</code>) e só hora (<code>picker=\"time\"</code>).",
+		},
+		{
+			name: "--fx-datepicker-min-width",
+			type: "largura CSS",
+			default: "0",
+			desc: "Piso opcional do campo. O padrão é <b>0</b> justamente para não travar larguras menores definidas pelo app.",
+		},
+	],
 	slots: [],
 };

@@ -242,6 +242,19 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
   de filtro) aparecia sob a coluna errada. Agora as duas linhas são **1:1** com
   as colunas (célula vazia quando não há título/filtro), o que também mantém o
   `<colgroup>` alinhado com o corpo.
+- **`fx-select` e `fx-datepicker` ignoravam `style`/classe que diminuíssem a
+  largura**: o tamanho vinha de um `min-width` (200px/180px no select; 150–360px
+  hardcoded no datepicker, por size/mode/picker), então `style="width: 90px"` ou
+  `w-24` eram simplesmente vencidos pelo piso. Agora o "tamanho confortável" é o
+  **próprio `width` padrão** (via var) e o `min-width` é opt-in
+  (`--fx-select-min-width`, `--fx-datepicker-min-width`, padrão **0**) — largura
+  explícita vence para cima **e** para baixo. No select o default deixou de ser
+  `max-content`: rótulos longos passam a ser cortados com `…` e quem quiser o
+  comportamento antigo usa `--fx-select-width: max-content`.
+- **`fx-calendar` não acompanhava a largura do container**: o grid era
+  `repeat(7, 34px)` fixo, então `class="w-full"`/`style` não mudavam nada. As
+  colunas agora são `minmax(var(--fx-calendar-cell, 34px), 1fr)` (meses/anos com
+  `--fx-calendar-cell-lg`) e o host ganhou `--fx-calendar-width` + `full`.
 
 ### Adicionado
 
@@ -255,6 +268,26 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
   componente e diretiva — uma única fonte para os dois caminhos.
 - **`hasFixedContainingBlockAncestor()`** em `src/core/dom.ts` (detecção de
   containing block para `fixed`), com teste próprio.
+- **Documentação · página Migração atualizada para a 2.2.0**: três seções novas —
+  tooltip (`::part(bubble)` → `--fx-tooltip-*`), largura dos campos (o piso virou
+  valor padrão, com o que fazer no `fx-select`) e `fx-table` (largura por coluna,
+  aditiva) — mais as linhas correspondentes em *Depreciações* e a seção "Largura
+  dos campos de formulário" do README, que agora lista `datepicker`/`calendar` e
+  os tokens novos.
+- **Largura dos campos por CSS/classe (contrato único)**: a largura padrão de
+  `fx-input`, `fx-textarea`, `fx-autocomplete`, `fx-multiselect`, `fx-select`,
+  `fx-datepicker` e `fx-calendar` vive no `:host` como
+  `width: var(--fx-<comp>-width, …)` e o controle interno acompanha com
+  `width: 100%`. Como regras do documento vencem `:host`, `style="width: 84px"`
+  e `class="w-20"` funcionam em qualquer direção — o caso do input que só recebe
+  um número de 1 a 10. Nenhum campo usa mais `min-width` numérico como piso.
+- **`full` em `fx-calendar` e `fx-toggle-button-group`**: o host estica até o
+  pai; no toggle as opções dividem o espaço (`flex: 1`).
+- **Tokens públicos de tamanho nos controles** (o atributo `size` virou apenas
+  preset, a variável no elemento vence): `--fx-switch-track-w/-h`,
+  `--fx-switch-thumb` e `--fx-switch-pad` (o curso do thumb é calculado pelas
+  medidas), `--fx-knob-size`, `--fx-rating-star`, `--fx-slider-track-h` e
+  `--fx-slider-thumb`.
 - **`fx-table` — largura das colunas em três caminhos**: novo `<colgroup>` 1:1
   com as colunas, alimentado por `width`/`min-width` na `<fx-column>`
   (`width="240"` vira `240px`; aceita `30%`, `12rem`, `max-content`…; `min-width`

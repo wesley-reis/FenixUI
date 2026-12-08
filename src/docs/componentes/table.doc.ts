@@ -394,7 +394,8 @@ fx-table::part(cell-salario) { white-space: nowrap; font-variant-numeric: tabula
 fx-table::part(header-status) { text-transform: uppercase; }</code></pre>
 				<p>O sufixo vem do <code>field</code> (sem acentos, minúsculo, espaços viram <code>-</code>); sem <code>field</code>, do <code>header</code>; sem os dois, <code>col-&lt;índice&gt;</code>. Sempre existem também os parts genéricos <code>table</code>, <code>row</code>, <code>header</code> e <code>cell</code>.</p>
 				<h4>3. auto × fixed</h4>
-				<p>Sem <code>fixed-layout</code> o navegador dimensiona pelo <b>conteúdo</b> (<code>table-layout: auto</code>): a largura declarada é uma sugestão e o cabeçalho — que não quebra linha — pode esticar a coluna. Com <code>fixed-layout</code> (ou <code>--fx-table-layout: fixed</code> no tema) as larguras são respeitadas e o excedente é dividido entre as colunas sem largura; nesse modo o conteúdo que não couber pode transbordar, então combine com <code>::part(cell-campo) { overflow: hidden; text-overflow: ellipsis; }</code>.</p>`,
+				<p>Sem <code>fixed-layout</code> o navegador dimensiona pelo <b>conteúdo</b> (<code>table-layout: auto</code>): a largura declarada é uma sugestão e o cabeçalho — que não quebra linha — pode esticar a coluna. Com <code>fixed-layout</code> (ou <code>--fx-table-layout: fixed</code> no tema) as larguras são respeitadas e o excedente é dividido entre as colunas sem largura; nesse modo o conteúdo que não couber pode transbordar, então combine com <code>::part(cell-campo) { overflow: hidden; text-overflow: ellipsis; }</code>.</p>
+				<p><b>Alinhamento:</b> o <code>&lt;thead&gt;</code> e a linha de filtros têm <b>uma célula por coluna</b> (vazia quando a coluna não tem <code>header</code> ou não é <code>filterable</code>) — desde a 2.2.0 uma coluna do meio sem título não desloca mais o título nem o input de filtro das vizinhas.</p>`,
 		},
 		...FX_CELL_FRAMEWORK_SECTIONS,
 	],

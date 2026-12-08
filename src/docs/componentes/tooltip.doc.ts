@@ -48,6 +48,7 @@ document.body.appendChild(tip);</code></pre>
 			title: "Independência de layout (overflow e transform)",
 			html: `<p>O componente <b>e</b> a diretiva renderizam a bolha numa <b>camada única no <code>&lt;body&gt;</code></b> (<code>#fx-tooltip-layer</code>) com <code>position: fixed</code>. Por isso a dica aparece inteira mesmo quando um ancestral tem <code>overflow: hidden</code> — card, balão de chat, container com scroll — e não "descola" do alvo quando um ancestral usa <code>transform</code>, <code>filter</code>, <code>backdrop-filter</code>, <code>contain</code>, <code>content-visibility</code> ou <code>container-type</code>.</p>
 				<p>A dica <b>não altera</b> o elemento-alvo: não injeta <code>position</code> nem a bolha como filho, então ícones e botões ficam exatamente na posição original. A seta é reposicionada para apontar ao centro do alvo, a dica acompanha scroll/resize e troca de lado (<i>flip</i>) quando não há espaço.</p>
+				<p><b>Acessibilidade:</b> enquanto a dica está visível, o alvo recebe <code>aria-describedby</code> apontando para a bolha (<code>role="tooltip"</code>); ao esconder, o valor anterior do atributo é restaurado.</p>
 				<p><b>Estilo:</b> como a bolha vive fora do Shadow DOM, <code>::part(bubble)</code> não se aplica mais — use as variáveis <code>--fx-tooltip-*</code> (tabela acima). Declará-las no próprio <code>&lt;fx-tooltip&gt;</code> (ou no elemento que recebe a diretiva) funciona: elas são copiadas para a bolha.</p>`,
 		},
 	],

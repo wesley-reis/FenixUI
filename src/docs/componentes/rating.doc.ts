@@ -33,4 +33,12 @@ export const ratingDoc: ComponentDoc = {
 	events: [
 		{ name: "change", type: "CustomEvent<{ value: number }>", desc: "Ao selecionar uma estrela." },
 	],
+	cssVars: [
+		{
+			name: "--fx-rating-star",
+			type: "comprimento CSS",
+			default: "calc(var(--fx-font-size) + 8px)",
+			desc: "Tamanho de cada estrela. O atributo <code>size</code> é só um preset; declarar a variável no elemento vence o preset.",
+		},
+	],
 };
