@@ -21,11 +21,13 @@ export class FxSlider extends FxFormElement {
       display: block;
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
-      --_track-h: 6px;
-      --_thumb: 18px;
+      /* Espessura do trilho e diâmetro do thumb: presets por atributo size,
+         sobrescrevíveis com --fx-slider-track-h / --fx-slider-thumb. */
+      --_track-h: var(--fx-slider-track-h, 6px);
+      --_thumb: var(--fx-slider-thumb, 18px);
     }
-    :host([size='sm']) { --_track-h: 4px; --_thumb: 14px; }
-    :host([size='lg']) { --_track-h: 8px; --_thumb: 22px; }
+    :host([size='sm']) { --_track-h: var(--fx-slider-track-h, 4px); --_thumb: var(--fx-slider-thumb, 14px); }
+    :host([size='lg']) { --_track-h: var(--fx-slider-track-h, 8px); --_thumb: var(--fx-slider-thumb, 22px); }
     :host([disabled]) { opacity: 0.55; pointer-events: none; }
 
     .label {

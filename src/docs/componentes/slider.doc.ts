@@ -40,5 +40,7 @@ export const sliderDoc: ComponentDoc = {
 	],
 	cssVars: [
 		{ name: "--fx-color-primary", desc: "Cor do preenchimento e do thumb." },
+		{ name: "--fx-slider-track-h", type: "comprimento CSS", default: "6px", desc: "Espessura do trilho. O atributo <code>size</code> é só um preset (4/6/8px); declarar a variável no elemento vence o preset." },
+		{ name: "--fx-slider-thumb", type: "comprimento CSS", default: "18px", desc: "Diâmetro do thumb (o mesmo valor define a altura da área clicável)." },
 	],
 };

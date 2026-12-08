@@ -70,12 +70,38 @@ export const calendarDoc: ComponentDoc = {
 			default: `0`,
 			desc: "Início da semana: 0 = domingo, 1 = segunda.",
 		},
+		{
+			name: "full",
+			type: "boolean",
+			default: "false",
+			desc: "Ocupa 100% da largura do pai (o host vira block). Sem <code>full</code> a largura também pode vir de <code>style</code>, de classes do app/Tailwind ou de <code>--fx-calendar-width</code> — as células acompanham.",
+		},
 	],
 	events: [
 		{
 			name: "fx-calendar-change",
 			type: `CustomEvent`,
 			desc: "Composed. Detail conforme o modo: `{ value }` · `{ value, start, end }` · `{ values: string[] }`. Vue: `@fx-calendar-change` · React: `onfx-calendar-change`.",
+		},
+	],
+	cssVars: [
+		{
+			name: "--fx-calendar-width",
+			type: "largura CSS",
+			default: "max-content",
+			desc: "Largura do calendário no host. <code>style</code>/classes do app vencem (para cima ou para baixo) e as células se redistribuem.",
+		},
+		{
+			name: "--fx-calendar-cell",
+			type: "comprimento CSS",
+			default: "34px",
+			desc: "Piso de cada dia da grade (as colunas são <code>minmax(--fx-calendar-cell, 1fr)</code>, então crescem junto com a largura).",
+		},
+		{
+			name: "--fx-calendar-cell-lg",
+			type: "comprimento CSS",
+			default: "52px",
+			desc: "Piso das células nas visões de meses e anos.",
 		},
 	],
 	slots: [],

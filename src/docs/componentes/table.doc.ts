@@ -155,6 +155,7 @@ export const tableDoc: ComponentDoc = {
 				.join("")}</div>`,
 			`<h4>Somente bordas de topo e base (no-borders-x)</h4><fx-table data="${small}" pagination rows="3" no-borders-x>${cols}</fx-table>`,
 			`<h4>Bordas retas + sem laterais + paginação (combinação)</h4><fx-table data="${small}" pagination rows="3" rounded="none" no-borders-x>${cols}</fx-table>`,
+			`<h4>Largura das colunas (width/min-width + fixed-layout)</h4><fx-table data="${small}" fixed-layout><fx-column field="nome" header="Nome" width="40%"></fx-column><fx-column field="cargo" header="Cargo" width="180"></fx-column><fx-column field="salario" header="Salário" min-width="140"><fx-cell>R$ {{ value | number }}</fx-cell></fx-column></fx-table>\n\t\t\t<p class="small-note">*<code>fixed-layout</code> faz o navegador respeitar <code>width</code> (aqui 40% e 180px) e <code>min-width</code> na coluna Salário. Sem o atributo o layout é <code>auto</code> e as larguras viram sugestão. O caminho por CSS puro é <code>fx-table::part(col-nome) { width: 240px }</code>.</p>`,
 			`<h4>Coluna sem header (sem texto no cabeçalho)</h4><fx-table data="${small}"><fx-column field="nome"></fx-column><fx-column field="cargo" header="Cargo"></fx-column></fx-table>`,
 		`<h4>Coluna sem field (apenas template com row)</h4><fx-table data="${small}"><fx-column><fx-cell>{{ row.nome }} - {{ row.cargo }}</fx-cell></fx-column></fx-table>`,
 	].join("");
@@ -277,6 +278,12 @@ export const tableDoc: ComponentDoc = {
 			default: "false",
 			desc: "Remove <b>apenas as bordas laterais</b> (esquerda e direita) da moldura e da toolbar, mantendo a borda de topo e a de base. Útil para encaixar a tabela em um layout que já desenha as laterais.",
 		},
+		{
+			name: "fixed-layout",
+			type: "boolean",
+			default: "false",
+			desc: "Aplica <code>table-layout: fixed</code>. Sem ele o navegador dimensiona as colunas pelo conteúdo e as larguras declaradas são apenas uma sugestão; com ele as larguras de <code>&lt;fx-column width&gt;</code> / <code>::part(col-campo)</code> são respeitadas e as colunas sem largura dividem o espaço restante. Equivalente ao token <code>--fx-table-layout: fixed</code>.",
+		},
 	],
 	cssVars: [
 		{
@@ -308,6 +315,12 @@ export const tableDoc: ComponentDoc = {
 			type: "font-weight",
 			default: "bold",
 			desc: "Peso do cabeçalho (o <code>th</code> recebe <b>bold</b> do navegador). Configurável pelo preset (<code>table.header-weight</code>) ou por CSS: <code>fx-table { --fx-table-header-weight: 600; }</code>.",
+		},
+		{
+			name: "--fx-table-layout",
+			type: "auto | fixed",
+			default: "auto",
+			desc: "Modo de distribuição das colunas. <code>auto</code> dimensiona pelo conteúdo (padrão) e <code>fixed</code> respeita as larguras declaradas em <code>&lt;fx-column width&gt;</code> ou <code>::part(col-campo)</code>. Atalho por tabela: atributo <code>fixed-layout</code>. Ex.: <code>fx-table { --fx-table-layout: fixed; }</code>.",
 		},
 	],
 	events: [
@@ -359,6 +372,31 @@ export const tableDoc: ComponentDoc = {
 		autofillSection(
 			'Os inputs da linha de filtros (<code>&lt;fx-column filterable&gt;</code>) vivem no Shadow DOM e já saem com <code>autocomplete="off"</code>. Atenção: os inputs que VOCÊ coloca dentro de <code>&lt;fx-toolbar&gt;</code> ficam no light DOM (são projetados por <code>&lt;slot&gt;</code>) — declare <code>autocomplete="off"</code> neles.'
 		),
+		{
+			title: "Largura das colunas (atributo, CSS do app ou layout fixo)",
+			html: `<p>As colunas sem largura declarada dividem o espaço restante — nada é obrigatório.</p>
+				<h4>1. Atributo na coluna</h4>
+				<pre><code>&lt;fx-table fixed-layout&gt;
+  &lt;fx-column field="nome" header="Nome" width="240" min-width="120"&gt;&lt;/fx-column&gt;
+  &lt;fx-column field="cargo" header="Cargo" width="30%"&gt;&lt;/fx-column&gt;
+  &lt;fx-column field="obs" header="Observações"&gt;&lt;/fx-column&gt;
+&lt;/fx-table&gt;</code></pre>
+				<p><code>width</code> aceita <code>240</code> (vira <code>240px</code>), <code>240px</code>, <code>30%</code>, <code>12rem</code>, <code>max-content</code>… e vai para o <code>&lt;col&gt;</code> interno. <code>min-width</code> é aplicado inline em <code>th</code>/<code>td</code>, porque os navegadores não honram <code>min-width</code> em <code>&lt;col&gt;</code>. Valores fora da allowlist (unidades CSS conhecidas) são ignorados.</p>
+				<h4>2. CSS do app, por coluna (sem atributo)</h4>
+				<p>Cada coluna publica parts com o nome do campo — o <code>&lt;col&gt;</code> existe sempre, mesmo sem <code>width</code>:</p>
+				<pre><code>/* largura de uma coluna específica */
+fx-table::part(col-nome) { width: 240px; }
+
+/* só as células da coluna salário */
+fx-table::part(cell-salario) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* só o cabeçalho da coluna status */
+fx-table::part(header-status) { text-transform: uppercase; }</code></pre>
+				<p>O sufixo vem do <code>field</code> (sem acentos, minúsculo, espaços viram <code>-</code>); sem <code>field</code>, do <code>header</code>; sem os dois, <code>col-&lt;índice&gt;</code>. Sempre existem também os parts genéricos <code>table</code>, <code>row</code>, <code>header</code> e <code>cell</code>.</p>
+				<h4>3. auto × fixed</h4>
+				<p>Sem <code>fixed-layout</code> o navegador dimensiona pelo <b>conteúdo</b> (<code>table-layout: auto</code>): a largura declarada é uma sugestão e o cabeçalho — que não quebra linha — pode esticar a coluna. Com <code>fixed-layout</code> (ou <code>--fx-table-layout: fixed</code> no tema) as larguras são respeitadas e o excedente é dividido entre as colunas sem largura; nesse modo o conteúdo que não couber pode transbordar, então combine com <code>::part(cell-campo) { overflow: hidden; text-overflow: ellipsis; }</code>.</p>
+				<p><b>Alinhamento:</b> o <code>&lt;thead&gt;</code> e a linha de filtros têm <b>uma célula por coluna</b> (vazia quando a coluna não tem <code>header</code> ou não é <code>filterable</code>) — desde a 2.2.0 uma coluna do meio sem título não desloca mais o título nem o input de filtro das vizinhas.</p>`,
+		},
 		...FX_CELL_FRAMEWORK_SECTIONS,
 	],
 };

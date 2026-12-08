@@ -31,7 +31,7 @@ import { FenixUI } from '@wrrdev/fenix-ui';  // API de tema/tokens (índice)
 FenixUI.theme('dark');
 ```
 
-> 📦 npm: [`@wrrdev/fenix-ui`](https://www.npmjs.com/package/@wrrdev/fenix-ui) — **v2.1.4**, acesso público.
+> 📦 npm: [`@wrrdev/fenix-ui`](https://www.npmjs.com/package/@wrrdev/fenix-ui) — **v2.2.0**, acesso público.
 > Subpaths disponíveis: `./theme`, `./tokens`, `./jsx`, `./vue`, `./react`, `./button`, `./badge`, `./spinner`, `./select`, `./input`, `./switch`, `./textarea`, `./editor`, `./checkbox`, `./radio`, `./calendar`, `./datepicker`, `./multiselect`, `./table`, `./floatlabel`, `./dialog`, `./toast`, `./tooltip`, `./tabs`, `./progress`, `./skeleton`, `./alert`, `./drawer`, `./dropdown`, `./icon`, `./icons`, `./pagination`, `./autocomplete`, `./knob`, `./orderlist`, `./picklist`, `./auto-import` e o curinga `./components/*`.
 
 
@@ -92,7 +92,7 @@ Carregue o bundle **UMD** único: ele registra todos os componentes — **e a bi
 </script>
 
 <!--
-  🔗 Links diretos para CDN (versão 2.1.4):
+  🔗 Links diretos para CDN (versão 2.2.0):
   • https://cdn.jsdelivr.net/npm/@wrrdev/fenix-ui@latest/dist/fenix-ui.umd.min.js
   • https://unpkg.com/@wrrdev/fenix-ui@latest/dist/fenix-ui.umd.min.js
 -->
@@ -479,20 +479,26 @@ Escala alinhada ao mercado (Material/Ant): **sm ≈ 32px · md ≈ 40px (padrão
 
 ### Largura dos campos de formulário
 
-Os campos (fx-input, fx-textarea, fx-autocomplete, fx-select, fx-multiselect)
-têm largura padrão fixa, mas ela **respeita CSS externo**: qualquer largura definida no
-elemento — folha de estilo, classe do framework (ex.: w-full/w-64 do Tailwind) ou
-style inline — vence o default, sem precisar do atributo full:
+Os campos (`fx-input`, `fx-textarea`, `fx-autocomplete`, `fx-select`, `fx-multiselect`,
+`fx-datepicker`, `fx-calendar`) têm uma largura padrão no **host**, e ela **respeita CSS
+externo**: qualquer largura definida no elemento — folha de estilo, classe do framework
+(ex.: `w-full`/`w-32` do Tailwind) ou `style` inline — vence o default **para cima e para
+baixo**, sem precisar do atributo `full`:
 
 ```html
 <fx-input style="width: 320px"></fx-input>
 <fx-input class="w-full"></fx-input>
+<fx-input type="number" min="1" max="10" style="width: 84px"></fx-input>
 ```
 
-O default global também é trocável por tokens: --fx-input-width, --fx-textarea-width,
---fx-autocomplete-width, --fx-multiselect-width e --fx-select-width (com sufixos
--sm/-lg; para o select, --fx-select-min-width). O atributo full continua
-disponível como atalho para largura 100%.
+O mínimo confortável é o **valor padrão** (não um `min-width`): por isso um `select` ou um
+`datepicker` estreito funciona. O default global é trocável por tokens —
+`--fx-input-width`, `--fx-textarea-width`, `--fx-autocomplete-width`,
+`--fx-multiselect-width`, `--fx-select-width`, `--fx-datepicker-width` e
+`--fx-calendar-width` (com sufixos `-sm`/`-lg`). Pisos opcionais:
+`--fx-select-min-width` e `--fx-datepicker-min-width` (ambos **0** por padrão). O atributo
+`full` continua como atalho para largura 100% (também em `fx-calendar` e
+`fx-toggle-button-group`).
 
 ### Autofill / gerenciadores de senha
 
@@ -501,7 +507,7 @@ enxerga o `<input>`/`<textarea>` interno, nunca o atributo escrito no host. Como
 da spec é `autocomplete="on"`, sem tratamento o Chrome autopreenche campos comuns (busca de
 tabela, filtros, diálogos) com o usuário/senha salvos e ainda oferece “Salvar senha?”.
 
-A partir da **v2.1.4** o autofill é tratado em duas camadas:
+A partir da v2.1.4 o autofill é tratado em duas camadas:
 
 - **preventiva** — `fx-input` e `fx-textarea` **repassam** `autocomplete`, `name` e `id` ao campo
   interno, com default **`off`** (o atributo declarado no host vence). Os campos internos de

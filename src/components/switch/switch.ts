@@ -25,6 +25,12 @@ export class FxSwitch extends FxFormElement {
       vertical-align: middle;
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
+      /* Medidas do switch: presets por atributo size, todas sobrescrevíveis
+         por CSS/classe no elemento (--fx-switch-*) sem precisar de novo preset. */
+      --fx-switch-track-w: 40px;
+      --fx-switch-track-h: 22px;
+      --fx-switch-thumb: 16px;
+      --fx-switch-pad: 3px;
     }
     .switch {
       display: inline-flex;
@@ -40,8 +46,8 @@ export class FxSwitch extends FxFormElement {
     }
     .track {
       position: relative;
-      width: 40px;
-      height: 22px;
+      width: var(--fx-switch-track-w);
+      height: var(--fx-switch-track-h);
       border-radius: var(--fx-radius-full);
       background: var(--fx-border-default);
       flex-shrink: 0;
@@ -49,17 +55,20 @@ export class FxSwitch extends FxFormElement {
     }
     .thumb {
       position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
+      top: var(--fx-switch-pad);
+      left: var(--fx-switch-pad);
+      width: var(--fx-switch-thumb);
+      height: var(--fx-switch-thumb);
       border-radius: var(--fx-radius-full);
       background: #fff;
       box-shadow: var(--fx-shadow-sm);
       transition: transform var(--fx-motion-duration-normal) var(--fx-motion-easing);
     }
     :host([checked]) .track { background: var(--fx-color-primary); }
-    :host([checked]) .thumb { transform: translateX(18px); }
+    /* Curso = trilho − thumb − 2×pad (vale para qualquer medida customizada). */
+    :host([checked]) .thumb {
+      transform: translateX(calc(var(--fx-switch-track-w) - var(--fx-switch-thumb) - 2 * var(--fx-switch-pad)));
+    }
     .switch:focus-visible .track {
       outline: none;
       box-shadow: var(--fx-effect-focus-ring, none);
@@ -67,12 +76,18 @@ export class FxSwitch extends FxFormElement {
     .label { display: inline-flex; align-items: center; }
     :host([disabled]) .switch { opacity: 0.55; cursor: not-allowed; pointer-events: none; }
     /* Escala: sm 32×18 · md 40×22 (padrão) · lg 48×26 */
-    :host([size='sm']) .track { width: 32px; height: 18px; }
-    :host([size='sm']) .thumb { top: 2px; left: 2px; width: 14px; height: 14px; }
-    :host([size='sm'][checked]) .thumb { transform: translateX(14px); }
-    :host([size='lg']) .track { width: 48px; height: 26px; }
-    :host([size='lg']) .thumb { top: 4px; left: 4px; width: 18px; height: 18px; }
-    :host([size='lg'][checked]) .thumb { transform: translateX(22px); }
+    :host([size='sm']) {
+      --fx-switch-track-w: 32px;
+      --fx-switch-track-h: 18px;
+      --fx-switch-thumb: 14px;
+      --fx-switch-pad: 2px;
+    }
+    :host([size='lg']) {
+      --fx-switch-track-w: 48px;
+      --fx-switch-track-h: 26px;
+      --fx-switch-thumb: 18px;
+      --fx-switch-pad: 4px;
+    }
   `;
 
   static override get observedAttributes(): string[] {

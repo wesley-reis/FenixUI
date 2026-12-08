@@ -170,8 +170,8 @@ export const selectDoc: ComponentDoc = {
 		},
 	],
 	cssVars: [
-		{ name: "--fx-select-width", type: "largura CSS", default: "max-content", desc: "Largura do campo (aplicada no host): por padrão acompanha o conteúdo. CSS externo, classes e style inline no elemento definem a largura (o trigger acompanha)." },
-		{ name: "--fx-select-min-width / -sm", type: "largura CSS", default: "200px / 180px", desc: "Largura mínima do campo (md/lg e sm)." },
+		{ name: "--fx-select-width", type: "largura CSS", default: "200px", desc: "Largura do campo (aplicada no host). É o <b>tamanho confortável</b>, não um piso: <code>style</code>, classes do app/Tailwind (ex.: <code>w-24</code>) e <code>w-full</code> vencem para cima ou para baixo. Use <code>max-content</code> para o campo acompanhar o rótulo mais longo." },
+		{ name: "--fx-select-min-width / -sm", type: "largura CSS", default: "0 / 0", desc: "Piso opcional do campo (md/lg e sm). O padrão é <b>0</b> para não travar larguras menores; o antigo piso de 200px/180px virou o valor padrão de <code>--fx-select-width</code>." },
 		{ name: "--fx-select-panel-offset", type: "comprimento CSS", default: "4px", desc: "Espaço entre o campo e o painel. Use esta custom property (e não `::part(panel)`) para reposicionar o painel: por especificação, as regras `::part()` têm prioridade MENOR que a folha do shadow root e não vencem o `top` interno." },
 		{ name: "--fx-select-panel-max-height", type: "comprimento CSS", default: "260px", desc: "Altura máxima do painel (também limita o cálculo do auto-flip)." },
 	],

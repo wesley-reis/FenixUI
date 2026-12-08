@@ -65,4 +65,24 @@ export const switchDoc: ComponentDoc = {
 		},
 	],
 	slots: [{ name: "(padrão)", desc: "Rótulo exibido ao lado da trilha." }],
+	cssVars: [
+		{
+			name: "--fx-switch-track-w / -h",
+			type: "comprimento CSS",
+			default: "40px / 22px",
+			desc: "Largura e altura da trilha. O atributo <code>size</code> é só um preset (32×18 · 40×22 · 48×26); declarar a variável no elemento vence o preset.",
+		},
+		{
+			name: "--fx-switch-thumb",
+			type: "comprimento CSS",
+			default: "16px",
+			desc: "Diâmetro do cursor (thumb).",
+		},
+		{
+			name: "--fx-switch-pad",
+			type: "comprimento CSS",
+			default: "3px",
+			desc: "Folga entre o thumb e a borda da trilha. O curso do thumb é calculado como <code>track-w − thumb − 2×pad</code>, então qualquer medida customizada continua alinhada.",
+		},
+	],
 };

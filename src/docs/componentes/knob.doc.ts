@@ -152,9 +152,9 @@ export const knobDoc: ComponentDoc = {
 	],
 	cssVars: [
 		{
-			name: "--_size",
+			name: "--fx-knob-size",
 			default: "100px (md) | 60px (sm) | 140px (lg)",
-			desc: "Dimensão total do knob.",
+			desc: "Dimensão total do knob. O atributo <code>size</code> é só um preset; declarar a variável no elemento (CSS/classe) vence o preset.",
 		},
 		{
 			name: "--_stroke-width",

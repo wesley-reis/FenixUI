@@ -21,10 +21,12 @@ export class FxRating extends FxFormElement {
       display: inline-flex;
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
-      --_star: calc(var(--fx-font-size) + 8px);
+      /* Tamanho da estrela: preset por atributo size, sobrescrevível com
+         --fx-rating-star no elemento (CSS/classe). */
+      --_star: var(--fx-rating-star, calc(var(--fx-font-size) + 8px));
     }
-    :host([size='sm']) { --_star: calc(var(--fx-font-size) + 4px); }
-    :host([size='lg']) { --_star: calc(var(--fx-font-size) + 14px); }
+    :host([size='sm']) { --_star: var(--fx-rating-star, calc(var(--fx-font-size) + 4px)); }
+    :host([size='lg']) { --_star: var(--fx-rating-star, calc(var(--fx-font-size) + 14px)); }
     :host([disabled]) { opacity: 0.55; }
     :host([disabled]) .stars { pointer-events: none; }
     :host([readonly]) .stars { pointer-events: none; }

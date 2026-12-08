@@ -1,15 +1,47 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import './index';
-import { defineFxTooltipDirective, destroyFxTooltipDirective } from './directive';
+import { defineFxTooltipDirective, destroyFxTooltipDirective, fxTooltipActiveCount } from './directive';
 
-describe('fx-tooltip', () => {
-  it('registra e renderiza o conteúdo', () => {
+const LAYER_ID = 'fx-tooltip-layer';
+const LAYER_STYLE_ID = 'fx-tooltip-layer-style';
+
+/** Rect de viewport falso — o jsdom não calcula layout. */
+function makeRect(overrides: Partial<DOMRect> = {}): DOMRect {
+  const base = {
+    x: 10,
+    y: 10,
+    top: 10,
+    left: 10,
+    right: 60,
+    bottom: 26,
+    width: 50,
+    height: 16,
+  };
+  return { ...base, ...overrides, toJSON: () => ({}) } as unknown as DOMRect;
+}
+
+describe('fx-tooltip (componente)', () => {
+  afterEach(() => {
+    document.querySelectorAll('fx-tooltip').forEach((el) => el.remove());
+    document.getElementById(LAYER_ID)?.remove();
+    document.body.innerHTML = '';
+    vi.restoreAllMocks();
+  });
+
+  it('registra e renderiza o conteúdo no layer do body (fora do shadow)', () => {
     expect(customElements.get('fx-tooltip')).toBeDefined();
+
     const el = document.createElement('fx-tooltip');
     el.setAttribute('content', 'Ajuda aqui');
     document.body.appendChild(el);
-    expect(el.shadowRoot!.innerHTML).toContain('Ajuda aqui');
-    el.remove();
+
+    const bubble = document.querySelector('.fx-tooltip-bubble');
+    expect(bubble).toBeTruthy();
+    expect(bubble!.textContent).toBe('Ajuda aqui');
+    expect(bubble!.parentElement?.id).toBe(LAYER_ID);
+    // O Shadow DOM guarda apenas o slot: nada de bolha lá dentro.
+    expect(el.shadowRoot!.querySelector('.bubble')).toBeNull();
+    expect(el.shadowRoot!.querySelector('.fx-tooltip-bubble')).toBeNull();
   });
 
   it('expõe acessores tipados content/position (padrão dos demais componentes)', () => {
@@ -27,7 +59,9 @@ describe('fx-tooltip', () => {
     expect(el.getAttribute('position')).toBe('bottom');
     expect(el.content).toBe('Dica tipada');
     expect(el.position).toBe('bottom');
-    expect(el.shadowRoot!.innerHTML).toContain('Dica tipada');
+
+    const bubble = document.querySelector('.fx-tooltip-bubble');
+    expect(bubble!.textContent).toBe('Dica tipada');
 
     // Valor inválido cai no padrão 'top'.
     el.setAttribute('position', 'diagonal');
@@ -36,49 +70,84 @@ describe('fx-tooltip', () => {
     el.remove();
   });
 
-  it('mantém o modo absoluto quando não há overflow ao redor', () => {
+  it('posiciona a bolha com coordenadas fixed mesmo dentro de overflow:hidden', () => {
+    // O recorte do card/scroll container é o caso que motivou a camada:
+    // a bolha não é filha do alvo, então o overflow não a alcança.
+    const parent = document.createElement('div');
+    parent.style.overflow = 'hidden';
+    const el = document.createElement('fx-tooltip');
+    el.setAttribute('content', 'Dentro do card');
+    parent.appendChild(el);
+    document.body.appendChild(parent);
+
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(makeRect());
+    el.dispatchEvent(new Event('pointerenter'));
+
+    const bubble = document.querySelector<HTMLElement>('.fx-tooltip-bubble')!;
+    expect(bubble.parentElement?.id).toBe(LAYER_ID);
+    expect(parent.contains(bubble)).toBe(false);
+    expect(bubble.style.left).not.toBe('');
+    expect(bubble.style.top).not.toBe('');
+    expect(bubble.classList.contains('fx-tooltip-visible')).toBe(true);
+
+    el.remove();
+    parent.remove();
+  });
+
+  it('não altera o estilo do próprio host (regressão do ícone/botão)', () => {
     const el = document.createElement('fx-tooltip');
     el.setAttribute('content', 'Normal');
     document.body.appendChild(el);
 
     el.dispatchEvent(new Event('pointerenter'));
 
+    // A dica não injeta `position` no alvo — quem se posiciona é a bolha.
+    expect(el.style.position).toBe('');
     expect(el.hasAttribute('data-fixed')).toBe(false);
-    const bubble = el.shadowRoot!.querySelector('.bubble') as HTMLElement;
-    expect(bubble.style.left).toBe('');
     el.remove();
   });
 
-  it('troca para fixed quando um ancestral tem overflow:hidden (imune ao clipping)', () => {
-    // jsdom não computa overflow de forma confiável: fixamos a resposta para
-    // o ancestral e delegamos o restante ao getComputedStyle real.
-    const real = window.getComputedStyle.bind(window);
-    const parent = document.createElement('div');
+  it('sincroniza o texto da bolha quando content muda (e remove se esvaziar)', () => {
     const el = document.createElement('fx-tooltip');
-    el.setAttribute('content', 'Dentro do card');
-    parent.appendChild(el);
-    document.body.appendChild(parent);
+    el.setAttribute('content', 'Primeiro');
+    document.body.appendChild(el);
 
-    vi.stubGlobal('getComputedStyle', (node: Element) =>
-      node === parent
-        ? ({ overflow: 'hidden', overflowX: 'hidden', overflowY: 'hidden' } as unknown as CSSStyleDeclaration)
-        : real(node),
-    );
+    el.setAttribute('content', 'Segundo');
+    expect(document.querySelector('.fx-tooltip-bubble')!.textContent).toBe('Segundo');
 
+    el.setAttribute('content', '');
+    expect(document.querySelector('.fx-tooltip-bubble')).toBeNull();
+    el.remove();
+  });
+
+  it('troca para o lado oposto (flip) quando não cabe acima do alvo', () => {
+    const el = document.createElement('fx-tooltip');
+    el.setAttribute('content', 'No topo da tela');
+    document.body.appendChild(el);
+
+    // `top: 2` não comporta a bolha acima (o margin mínimo é 8px).
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue(makeRect({ top: 2, bottom: 18, y: 2 }));
     el.dispatchEvent(new Event('pointerenter'));
 
-    expect(el.hasAttribute('data-fixed')).toBe(true);
-    const bubble = el.shadowRoot!.querySelector('.bubble') as HTMLElement;
-    expect(bubble.style.left).not.toBe('');
-    expect(bubble.style.top).not.toBe('');
-
-    vi.unstubAllGlobals();
+    const bubble = document.querySelector<HTMLElement>('.fx-tooltip-bubble')!;
+    expect(bubble.classList.contains('fx-tooltip-bottom')).toBe(true);
+    expect(bubble.classList.contains('fx-tooltip-top')).toBe(false);
     el.remove();
-    parent.remove();
+  });
+
+  it('remove a bolha e o layer ao desconectar', () => {
+    const el = document.createElement('fx-tooltip');
+    el.setAttribute('content', 'Some com o host');
+    document.body.appendChild(el);
+    expect(document.querySelector('.fx-tooltip-bubble')).toBeTruthy();
+
+    el.remove();
+    expect(document.querySelector('.fx-tooltip-bubble')).toBeNull();
+    expect(document.getElementById(LAYER_ID)).toBeNull();
   });
 });
 
-describe('fx-tooltip directive', () => {
+describe('fx-tooltip (diretiva)', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
     defineFxTooltipDirective();
@@ -166,7 +235,7 @@ describe('fx-tooltip directive', () => {
         expect(icon.style.position).toBe('');
         // E a bolha vive fora do alvo (layer no body), não como filho.
         expect(icon.querySelector('.fx-tooltip-bubble')).toBeFalsy();
-        expect(document.querySelector('.fx-tooltip-bubble')?.parentElement?.id).toBe('fx-tooltip-layer');
+        expect(document.querySelector('.fx-tooltip-bubble')?.parentElement?.id).toBe(LAYER_ID);
         resolve();
       }, 50);
     });
@@ -184,7 +253,7 @@ describe('fx-tooltip directive', () => {
       setTimeout(() => {
         const bubble = document.querySelector<HTMLElement>('.fx-tooltip-bubble');
         expect(bubble).toBeTruthy();
-        expect(bubble!.parentElement?.id).toBe('fx-tooltip-layer');
+        expect(bubble!.parentElement?.id).toBe(LAYER_ID);
 
         el.dispatchEvent(new Event('mouseenter'));
         setTimeout(() => {
@@ -194,6 +263,27 @@ describe('fx-tooltip directive', () => {
           resolve();
         }, 150);
       }, 60);
+    });
+  });
+
+  it('destroy remove o layer, o style e zera a contagem de ativos', () => {
+    const el = document.createElement('div');
+    el.setAttribute('fx-tooltip', 'Vai sumir no destroy');
+    document.body.appendChild(el);
+
+    return new Promise<void>((resolve) => {
+      setTimeout(() => {
+        expect(document.getElementById(LAYER_ID)).toBeTruthy();
+        expect(document.getElementById(LAYER_STYLE_ID)).toBeTruthy();
+        expect(fxTooltipActiveCount()).toBe(1);
+
+        destroyFxTooltipDirective();
+
+        expect(document.getElementById(LAYER_ID)).toBeNull();
+        expect(document.getElementById(LAYER_STYLE_ID)).toBeNull();
+        expect(fxTooltipActiveCount()).toBe(0);
+        resolve();
+      }, 50);
     });
   });
 });

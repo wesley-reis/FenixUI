@@ -44,6 +44,9 @@ export class FxDatepicker extends FxFormElement {
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
       position: relative;
+      /* Largura no HOST: o default é o "tamanho confortável" e NÃO um piso —
+         style/classe do app vencem para cima OU para baixo (documento > :host). */
+      width: var(--fx-datepicker-width, 150px);
     }
     .field {
       display: inline-flex;
@@ -53,7 +56,7 @@ export class FxDatepicker extends FxFormElement {
       box-sizing: border-box;
       /* Base = tamanho padrão (md): 40px */
       min-height: var(--fx-size-md, 40px);
-      min-width: 150px;
+      min-width: var(--fx-datepicker-min-width, 0);
       padding: var(--fx-space-xs) var(--fx-space-md);
       /* Altura determinística: a caixa fica EXATAMENTE no token --fx-size-*. */
       line-height: var(--fx-font-line-height);
@@ -65,17 +68,22 @@ export class FxDatepicker extends FxFormElement {
         border-color var(--fx-motion-duration-normal) var(--fx-motion-easing),
         box-shadow var(--fx-motion-duration-normal) var(--fx-motion-easing);
     }
-    :host([size='sm']) .field { min-height: var(--fx-size-sm); min-width: 180px; }
+    /* Largura por contexto (size / mode / picker): o valor é o "tamanho
+       confortável" — e não mais um piso — então style/classe do app vencem em
+       qualquer direção. Cada preset tem a sua var para ajuste global. */
+    :host([size='sm']) { width: var(--fx-datepicker-width-sm, 180px); }
+    :host([size='sm']) .field { min-height: var(--fx-size-sm); }
     :host([size='md']) .field { min-height: var(--fx-size-md); }
-    :host([size='lg']) .field { min-height: var(--fx-size-lg); min-width: 220px; font-size: calc(var(--fx-font-size) + 4px); }
+    :host([size='lg']) { width: var(--fx-datepicker-width-lg, 220px); }
+    :host([size='lg']) .field { min-height: var(--fx-size-lg); font-size: calc(var(--fx-font-size) + 4px); }
     /* Range e multiple exibem mais de uma data: campo mais largo */
-    :host([mode='range']) .field { min-width: 250px; }
-    :host([mode='multiple']) .field { min-width: 220px; }
-    :host([mode='range'][size='lg']) .field { min-width: 360px; }
-    :host([mode='multiple'][size='lg']) .field { min-width: 320px; }
-    :host([show-time]) .field,
-    :host([picker='datetime']) .field { min-width: 250px; }
-    :host([picker='time']) .field { min-width: 150px; }
+    :host([mode='range']) { width: var(--fx-datepicker-width-range, 250px); }
+    :host([mode='multiple']) { width: var(--fx-datepicker-width-multiple, 220px); }
+    :host([mode='range'][size='lg']) { width: var(--fx-datepicker-width-range-lg, 360px); }
+    :host([mode='multiple'][size='lg']) { width: var(--fx-datepicker-width-multiple-lg, 320px); }
+    :host([show-time]),
+    :host([picker='datetime']) { width: var(--fx-datepicker-width-datetime, 250px); }
+    :host([picker='time']) { width: var(--fx-datepicker-width-time, 150px); }
     /* Full width: o host estica até o pai (os min-width dos modos são
        descartados para permitir layouts estreitos sob controle do pai). */
     :host([full]) { display: block; width: 100%; }

@@ -79,7 +79,7 @@ describe('form full width (opt-in)', () => {
     ['fx-textarea', '--fx-textarea-width', '260px', '.field'],
     ['fx-autocomplete', '--fx-autocomplete-width', '260px', '.field'],
     ['fx-multiselect', '--fx-multiselect-width', '240px', '.trigger'],
-    ['fx-select', '--fx-select-width', 'max-content', '.trigger'],
+    ['fx-select', '--fx-select-width', '200px', '.trigger'],
   ];
 
   it.each(WIDTH_CASES)('%s: largura padrão no :host (token) + campo interno fluido', (tag, token, fallback, inner) => {

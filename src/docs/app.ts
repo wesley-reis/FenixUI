@@ -1977,7 +1977,11 @@ function renderMigration(): void {
     <b>alias</b>; a mudança é de padronização e de como escrever o código daqui pra frente.
     A <b>2.0.0</b> traz a mudança quebra-compatibilidade dos <b>eventos</b>: cada um passa a
     ser namespaced (<code>fx-&lt;componente&gt;-&lt;ação&gt;</code>) para que nenhum evento
-    compita entre componentes.</p>
+    compita entre componentes. A <b>2.2.0</b> mexe em dois pontos de <b>uso</b>: a
+    estilização do <b>tooltip</b> (saiu o <code>::part(bubble)</code>, entraram variáveis) e a
+    <b>largura dos campos</b> (o padrão deixou de ser um piso e virou valor inicial, então
+    <code>style</code>/classe vencem para cima <b>e</b> para baixo). O resto é aditivo — as
+    seções abaixo marcam o que exige ação e o que não exige.</p>
 
     <h2>O contrato: forma ≠ cor</h2>
     <p>Regra única da lib: <b><code>variant</code> nunca carrega cor</b> e
@@ -2080,6 +2084,84 @@ const modo: FxAvatarMode = 'icon';`)}
     React 19 <code>onfx-tabs-change</code> · Angular/Svelte/HTML
     <code>addEventListener('fx-tabs-change', …)</code>.</p>
 
+    <h2>2.2.0 — Tooltip: bolha em camada própria (::part saiu)</h2>
+    <p>Até a 2.1.x o componente <code>&lt;fx-tooltip&gt;</code> renderizava a bolha
+    <b>dentro do Shadow DOM</b> e publicava <code>::part(bubble)</code>. Era isso que fazia a
+    dica ser recortada por qualquer ancestral com <code>overflow</code> e sair do lugar quando
+    um ancestral tinha <code>transform</code>/<code>filter</code>/<code>contain</code>.</p>
+    <p>Na <b>2.2.0</b> componente e diretiva compartilham <b>uma camada no
+    <code>&lt;body&gt;</code></b> (<code>#fx-tooltip-layer</code>, <code>position: fixed</code>).
+    O que muda para quem consome:</p>
+    <table class="api">
+      <thead><tr><th>Antes (≤ 2.1.x)</th><th>Agora (2.2.0)</th><th>Ação</th></tr></thead>
+      <tbody>
+        <tr><td><code>fx-tooltip::part(bubble) { … }</code></td><td>Variáveis <code>--fx-tooltip-*</code></td><td><b>Trocar o CSS</b> — o <code>part</code> deixou de existir (a bolha está fora da shadow tree)</td></tr>
+        <tr><td>Host com <code>position: relative</code></td><td>Host sem <code>position</code></td><td>Nenhuma</td></tr>
+        <tr><td><code>data-fixed</code> (atributo interno)</td><td>Não existe mais</td><td>Nenhuma (detalhe de implementação)</td></tr>
+      </tbody>
+    </table>
+    ${codeBlock(`/* Antes (até 2.1.x) */
+fx-tooltip::part(bubble) { background: #111; border-radius: 8px; }
+
+/* Depois (2.2.0) */
+fx-tooltip { --fx-tooltip-bg: #111; --fx-tooltip-radius: 8px; }`)}
+    <p>Variáveis: <code>--fx-tooltip-bg</code>, <code>--fx-tooltip-color</code>,
+    <code>--fx-tooltip-font-size</code>, <code>--fx-tooltip-padding-x</code>/<code>-y</code>,
+    <code>--fx-tooltip-radius</code>, <code>--fx-tooltip-shadow</code>,
+    <code>--fx-tooltip-max-width</code> e <code>--fx-z-tooltip</code>. Declará-las no próprio
+    <code>&lt;fx-tooltip&gt;</code> (ou no elemento que recebe a diretiva) funciona: os valores
+    são copiados para a bolha.</p>
+
+    <h2>2.2.0 — Largura dos campos (style/classe vencem)</h2>
+    <p>Regra nova, válida para todos os campos: o <b>tamanho confortável</b> é o
+    <code>width</code> padrão do host e <b>não</b> um <code>min-width</code>. Como regras do
+    documento vencem <code>:host</code>, qualquer <code>style</code> ou classe do app
+    (Tailwind incluído) vence — <b>para aumentar e para diminuir</b>. Antes, o piso numérico
+    anulava larguras menores (o caso clássico do campo estreito de 1 a 10).</p>
+    <table class="api">
+      <thead><tr><th>Componente</th><th>Antes (≤ 2.1.x)</th><th>Agora (2.2.0)</th></tr></thead>
+      <tbody>
+        <tr><td><a href="#/fx-select">fx-select</a></td><td><code>width: max-content</code> + <code>min-width: 200px</code> (180 no <code>sm</code>)</td><td><code>--fx-select-width</code> (200px) + <code>--fx-select-min-width</code> (<b>0</b>)</td></tr>
+        <tr><td><a href="#/fx-datepicker">fx-datepicker</a></td><td>Sem variável de largura; <code>min-width</code> fixo de 150–360px</td><td><code>--fx-datepicker-width</code> (150px) + <code>-sm/-lg/-range/-multiple/-datetime/-time</code> e <code>--fx-datepicker-min-width</code> (<b>0</b>)</td></tr>
+        <tr><td><a href="#/fx-calendar">fx-calendar</a></td><td>Grade fixa de 34px por dia (não escalava)</td><td>Colunas <code>minmax(--fx-calendar-cell, 1fr)</code>, <code>--fx-calendar-width</code> e o novo <code>full</code></td></tr>
+        <tr><td><a href="#/fx-toggle-button-group">fx-toggle-button-group</a></td><td>Sem <code>full</code></td><td><code>full</code> — host flex e opções dividindo o espaço</td></tr>
+        <tr><td><a href="#/fx-switch">fx-switch</a> · <a href="#/fx-knob">fx-knob</a> · <a href="#/fx-rating">fx-rating</a> · <a href="#/fx-slider">fx-slider</a></td><td>Medidas fixas por <code>size</code> (ou variáveis internas <code>--_x</code>)</td><td>Tokens públicos: <code>--fx-switch-track-w/-h</code>, <code>--fx-switch-thumb</code>, <code>--fx-switch-pad</code>, <code>--fx-knob-size</code>, <code>--fx-rating-star</code>, <code>--fx-slider-track-h</code>, <code>--fx-slider-thumb</code> — <code>size</code> virou preset</td></tr>
+      </tbody>
+    </table>
+    ${codeBlock(`<!-- Estreito: agora vale (antes o piso de 200px/150px anulava) -->
+<fx-select style="width: 90px">…</fx-select>
+<fx-datepicker class="w-32"></fx-datepicker>
+<fx-calendar class="w-full"></fx-calendar>
+
+<!-- Reverter o comportamento antigo do select (campo acompanha o rótulo) -->
+<fx-select style="--fx-select-width: max-content">…</fx-select>`)}
+    <p><b>Ação necessária (só no select):</b> quem dependia do campo crescendo para caber o
+    rótulo mais longo deve declarar <code>--fx-select-width: max-content</code>. Nos demais
+    nada muda visualmente — só passou a existir como diminuir.</p>
+    <p><code>fx-input</code>, <code>fx-textarea</code>, <code>fx-autocomplete</code> e
+    <code>fx-multiselect</code> já funcionavam assim; agora está documentado e coberto por
+    teste. O <code>fx-floatlabel</code> continua precisando de <code>full</code>/largura
+    <b>também no controle filho</b> (ele dimensiona pelo conteúdo do slot).</p>
+
+    <h2>2.2.0 — fx-table: largura por coluna (não quebra nada)</h2>
+    <p>Aditivo: sem atributo e sem CSS novo a tabela continua como era
+    (<code>table-layout: auto</code>). O que passa a existir:</p>
+    ${codeBlock(`<!-- 1) atributo na coluna -->
+<fx-table fixed-layout>
+  <fx-column field="nome" header="Nome" width="240" min-width="120"></fx-column>
+  <fx-column field="cargo" header="Cargo" width="30%"></fx-column>
+</fx-table>
+
+/* 2) CSS do app por coluna (o <col> existe sempre) */
+fx-table::part(col-nome)      { width: 240px; }
+fx-table::part(cell-salario)  { white-space: nowrap; }
+fx-table::part(header-status) { text-transform: uppercase; }`)}
+    <p><code>fixed-layout</code> (ou <code>--fx-table-layout: fixed</code>) faz as larguras
+    serem respeitadas; no modo <code>auto</code> elas são sugestão. Única mudança de render:
+    o <code>&lt;thead&gt;</code> e a linha de filtros agora têm <b>uma célula por coluna</b> —
+    antes, coluna sem <code>header</code> (ou não <code>filterable</code>) desalinhava o
+    título e o input de filtro.</p>
+
     <h2>Depreciações</h2>
     <table class="api">
       <thead><tr><th>Uso antigo</th><th>Substituto</th><th>Estado</th></tr></thead>
@@ -2088,6 +2170,8 @@ const modo: FxAvatarMode = 'icon';`)}
         <tr><td><code>variant="&lt;cor&gt;"</code> em badge/chip/alert/progress</td><td><code>severity</code></td><td>Alias</td></tr>
         <tr><td><code>&lt;fx-avatar variant&gt;</code> (modo)</td><td><code>mode</code></td><td>Alias</td></tr>
         <tr><td><code>&lt;fx-toast kind&gt;</code></td><td><code>kind</code> (mantém) · <code>severity</code> como alias</td><td>Canônico + alias</td></tr>
+        <tr><td><code>fx-tooltip::part(bubble)</code></td><td>Variáveis <code>--fx-tooltip-*</code></td><td><b>Removido na 2.2.0</b> — a bolha vive fora da shadow tree; troque o CSS</td></tr>
+        <tr><td><code>min-width</code> numérico como piso dos campos</td><td>Largura padrão via <code>--fx-*-width</code> + <code>--fx-*-min-width</code> (0)</td><td><b>Comportamento novo na 2.2.0</b> — <code>style</code>/classe passam a vencer nos dois sentidos</td></tr>
       </tbody>
     </table>
   `;

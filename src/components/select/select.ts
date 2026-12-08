@@ -33,10 +33,13 @@ export class FxSelect extends FxFormElement {
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
       position: relative;
-      /* Largura no HOST (padrão: conteúdo com mín. 200px). CSS externo, classes
-         e style inline no elemento definem a largura sem precisar do full. */
-      width: var(--fx-select-width, max-content);
-      min-width: var(--fx-select-min-width, 200px);
+      /* Largura no HOST. O default é o "tamanho confortável" e NÃO um piso:
+         CSS externo, classes do framework e style inline no elemento vencem
+         para cima OU para baixo (regras do documento > :host). O min-width
+         segue disponível como escape (--fx-select-min-width) e é 0 por padrão,
+         senão travaria larguras menores (ex.: um select de 90px). */
+      width: var(--fx-select-width, 200px);
+      min-width: var(--fx-select-min-width, 0);
       /* Espaço entre o campo e o painel + altura máxima do painel. Expostos
          como custom property porque ::part() do lado do consumidor tem
          prioridade MENOR que a folha do shadow root e não vence o top. */
@@ -75,7 +78,10 @@ export class FxSelect extends FxFormElement {
       border-color: var(--fx-color-primary);
       box-shadow: var(--fx-effect-focus-ring, none);
     }
-        :host([size='sm']) { min-width: var(--fx-select-min-width-sm, 180px); }
+    :host([size='sm']) {
+      width: var(--fx-select-width-sm, 180px);
+      min-width: var(--fx-select-min-width-sm, 0);
+    }
     :host([size='sm']) .trigger { min-height: var(--fx-size-sm); }
     :host([size='lg']) .trigger { min-height: var(--fx-size-lg); font-size: calc(var(--fx-font-size) + 4px); }
     /* Full width: o host estica até o pai e o trigger acompanha. */

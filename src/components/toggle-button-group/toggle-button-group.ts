@@ -17,6 +17,9 @@ import { esc } from '../../core/sanitize';
 export class FxToggleButtonGroup extends FxFormElement {
   static override styles = css`
     :host { display: inline-flex; font-family: var(--fx-font-family); font-size: var(--fx-font-size); gap: var(--fx-space-xs); }
+    /* Full width: o host estica até o pai e as opções dividem o espaço. */
+    :host([full]) { display: flex; width: 100%; }
+    :host([full]) .option { flex: 1 1 auto; }
     .option {
       display: inline-flex;
       align-items: center;

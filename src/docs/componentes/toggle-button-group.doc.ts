@@ -23,6 +23,7 @@ export const toggleButtonGroupDoc: ComponentDoc = {
 		{ name: "value", type: "string", default: "''", desc: "Opções selecionadas separadas por vírgula." },
 		{ name: "name", type: "string", default: "''", desc: "Nome do campo no FormData dentro de um <form>: UMA entrada por valor selecionado (form-associated)." },
 		{ name: "size", type: "'sm' | 'md' | 'lg'", default: "'md'", desc: "Tamanho dos botões." },
+		{ name: "full", type: "boolean", default: "false", desc: "Ocupa 100% da largura do pai: o host vira flex e as opções dividem o espaço (<code>flex: 1</code>)." },
 	],
 	events: [
 		{ name: "change", type: "CustomEvent<{ value: string[] }>", desc: "Ao alternar uma opção." },

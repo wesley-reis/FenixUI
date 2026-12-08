@@ -44,6 +44,9 @@ export class FxCalendar extends FxElement {
 	static override styles = css`
 		:host {
 			display: inline-block;
+			/* Largura no HOST: style/classe do app podem aumentar ou diminuir o
+			   calendário (documento > :host); as células acompanham. */
+			width: var(--fx-calendar-width, max-content);
 			font-family: var(--fx-font-family);
 			font-size: var(--fx-font-size);
 			color: var(--fx-text-default);
@@ -53,6 +56,11 @@ export class FxCalendar extends FxElement {
 			box-shadow: var(--fx-shadow-sm);
 			padding: var(--fx-space-sm);
 			user-select: none;
+		}
+		/* Full width: o host estica até o pai e o grid divide o espaço. */
+		:host([full]) {
+			display: block;
+			width: 100%;
 		}
 		:host([disabled]) {
 			opacity: 0.55;
@@ -100,12 +108,14 @@ export class FxCalendar extends FxElement {
 		}
 		.grid {
 			display: grid;
-			grid-template-columns: repeat(7, 34px);
+			/* Células flexíveis: o calendário acompanha a largura do host
+			   (style/classe do app) e --fx-calendar-cell é o piso de cada dia. */
+			grid-template-columns: repeat(7, minmax(var(--fx-calendar-cell, 34px), 1fr));
 			gap: 2px;
 		}
 		.grid.months,
 		.grid.years {
-			grid-template-columns: repeat(4, minmax(52px, 1fr));
+			grid-template-columns: repeat(4, minmax(var(--fx-calendar-cell-lg, 52px), 1fr));
 		}
 		.wd {
 			text-align: center;

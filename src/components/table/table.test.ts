@@ -760,4 +760,110 @@ describe('fx-table — seletor de itens por página compacto', () => {
   });
 });
 
+/* ---- Largura e layout das colunas ---- */
+
+describe('fx-table — largura das colunas', () => {
+  beforeEach(() => { document.body.innerHTML = ''; });
+
+  const WIDTH_COLS = `
+    <fx-column field="nome" header="Nome" width="240" min-width="120"></fx-column>
+    <fx-column field="idade" header="Idade"></fx-column>`;
+
+  it('gera um <colgroup> 1:1 com parts por coluna (mesmo sem width)', () => {
+    const el = mount(`<fx-table>${WIDTH_COLS}</fx-table>`, ROWS);
+    const cols = [...el.shadowRoot!.querySelectorAll('col')];
+    expect(cols).toHaveLength(2);
+    expect(cols[0].getAttribute('part')).toBe('col col-nome');
+    expect(cols[1].getAttribute('part')).toBe('col col-idade');
+    // Sem largura declarada o <col> existe (alvo de CSS) mas sem style inline.
+    expect(cols[1].getAttribute('style')).toBeNull();
+  });
+
+  it('width numérico vira px no <col>', () => {
+    const el = mount(`<fx-table>${WIDTH_COLS}</fx-table>`, ROWS);
+    const col = el.shadowRoot!.querySelector('col[part="col col-nome"]') as HTMLElement;
+    expect(col.style.width).toBe('240px');
+  });
+
+  it('aceita unidades CSS válidas e ignora valores inválidos', () => {
+    const el = mount(
+      `<fx-table>
+        <fx-column field="a" header="A" width="20%"></fx-column>
+        <fx-column field="b" header="B" width="12rem"></fx-column>
+        <fx-column field="c" header="C" width="javascript:alert(1)"></fx-column>
+      </fx-table>`,
+      ROWS,
+    );
+    const cols = [...el.shadowRoot!.querySelectorAll('col')] as HTMLElement[];
+    expect(cols[0].style.width).toBe('20%');
+    expect(cols[1].style.width).toBe('12rem');
+    // Valor fora da allowlist é descartado (nada entra no style inline).
+    expect(cols[2].getAttribute('style')).toBeNull();
+  });
+
+  it('min-width vai inline no th e no td (o <col> não honra min-width)', () => {
+    const el = mount(`<fx-table>${WIDTH_COLS}</fx-table>`, ROWS);
+    const th = el.shadowRoot!.querySelector('th[data-field="nome"]') as HTMLElement;
+    expect(th.style.minWidth).toBe('120px');
+    const td = el.shadowRoot!.querySelector('td[part="cell cell-nome"]') as HTMLElement;
+    expect(td.style.minWidth).toBe('120px');
+    const col = el.shadowRoot!.querySelector('col[part="col col-nome"]') as HTMLElement;
+    expect(col.style.minWidth).toBe('');
+  });
+
+  it('th e td expõem part por coluna (CSS do app por coluna)', () => {
+    const el = mount(`<fx-table>${WIDTH_COLS}</fx-table>`, ROWS);
+    expect(el.shadowRoot!.querySelector('th[part="header header-idade"]')).toBeTruthy();
+    const cell = el.shadowRoot!.querySelector('td[part="cell cell-nome"]')!;
+    expect(cell.textContent).toContain('Ana');
+  });
+
+  it('fixed-layout liga table-layout: fixed no CSS do shadow', () => {
+    const el = mount(`<fx-table fixed-layout>${WIDTH_COLS}</fx-table>`, ROWS);
+    const css = el.shadowRoot!.querySelector('style')!.textContent!;
+    expect(css).toContain('table-layout: var(--fx-table-layout, auto)');
+    expect(css).toContain(':host([fixed-layout])');
+    expect((el as any).fixedLayout).toBe(true);
+  });
+
+  it('coluna sem header mantém o alinhamento (um <th> por coluna)', () => {
+    const el = mount(
+      `<fx-table>
+        <fx-column field="nome"></fx-column>
+        <fx-column field="idade" header="Idade"></fx-column>
+      </fx-table>`,
+      ROWS,
+    );
+    const ths = [...el.shadowRoot!.querySelectorAll('thead th')];
+    expect(ths).toHaveLength(2);
+    expect(ths[0].textContent).toBe('');
+    expect(ths[1].textContent).toContain('Idade');
+  });
+
+  it('linha de filtros alinha com as colunas (só a filterable tem input)', () => {
+    const el = mount(
+      `<fx-table>
+        <fx-column field="nome" header="Nome"></fx-column>
+        <fx-column field="idade" header="Idade" filterable></fx-column>
+      </fx-table>`,
+      ROWS,
+    );
+    const cells = [...el.shadowRoot!.querySelectorAll('tr.filter-row > th')];
+    expect(cells).toHaveLength(2);
+    expect(cells[0].querySelector('input')).toBeNull();
+    expect(cells[1].querySelector('input')).not.toBeNull();
+  });
+
+  it('alterar width em runtime re-renderiza a casca', async () => {
+    const el = mount(`<fx-table>${WIDTH_COLS}</fx-table>`, ROWS);
+    const col = el.querySelector('fx-column[field="nome"]')!;
+    col.setAttribute('width', '320');
+    // O MutationObserver das colunas re-renderiza no microtask seguinte.
+    await new Promise((r) => setTimeout(r, 0));
+    const after = el.shadowRoot!.querySelector('col[part="col col-nome"]') as HTMLElement;
+    expect(after.style.width).toBe('320px');
+  });
+});
+
+
 

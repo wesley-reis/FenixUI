@@ -57,7 +57,8 @@ import "../select";
  * Atributos: pagination, rows, rows-options, pagination-position (left|center|right),
  * striped, hover, empty-message, lazy, total, loading, loading-message,
  * sort-field, sort-order, rounded (none|sm|md|lg, padrão md; `radius` é alias),
- * no-borders-x (remove apenas as bordas laterais, mantendo topo e base).
+ * no-borders-x (remove apenas as bordas laterais, mantendo topo e base),
+ * fixed-layout (table-layout: fixed — respeita as larguras das colunas).
  * Eventos: fx-table-page-change, fx-table-sort-change, fx-table-row-click,
  * fx-table-filter-change, fx-table-action (todos composed).
  *
@@ -74,7 +75,45 @@ import "../select";
  * O HTML avaliado de cada célula é escrito num nó de LIGHT DOM (span
  * data-fx-cell-out) projetado no <td> via <slot>: por isso o CSS do documento
  * (Tailwind) atinge o conteúdo da célula.
+ *
+ * Largura das colunas (3 caminhos, todos opcionais):
+ *   1. atributo na coluna — <fx-column width="240" min-width="120">
+ *      (aceita `240` = 240px, `240px`, `20%`, `12rem`, `max-content`…);
+ *   2. CSS do app por coluna — cada coluna publica parts com o nome do campo:
+ *      fx-table::part(col-nome) { width: 240px }   (o <col> existe sempre)
+ *      fx-table::part(cell-nome) { white-space: nowrap }
+ *      fx-table::part(header-nome) { … }
+ *   3. largura global — nenhuma: as colunas sem largura dividem o espaço.
+ * Para as larguras serem determinísticas use `fixed-layout` no <fx-table>
+ * (ou `--fx-table-layout: fixed`): no layout `auto` a largura é uma sugestão e
+ * o conteúdo/cabeçalho pode esticar a coluna.
  */
+
+/**
+ * Normaliza um comprimento CSS vindo de atributo.
+ *
+ * `120` → `120px`; unidades conhecidas passam; qualquer outra coisa é ignorada
+ * (o valor entra num `style` inline, então nada fora desta allowlist é aceito).
+ */
+function cssLength(value: string | null): string {
+	const v = (value ?? '').trim();
+	if (!v) return '';
+	if (/^(auto|min-content|max-content)$/.test(v)) return v;
+	if (/^\d+(\.\d+)?$/.test(v)) return `${v}px`;
+	return /^\d+(\.\d+)?(px|%|rem|em|vw|vh|vmin|vmax|ch|ex|pt|cm|mm|in)$/.test(v) ? v : '';
+}
+
+/** Sufixo de `part` por coluna (`cell-nome`, `col-salario`) a partir do campo. */
+function colPart(field: string, header: string, index: number): string {
+	const base = (field || header)
+		.toLowerCase()
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	return base || `col-${index}`;
+}
+
 export class FxTable extends FxElement {
 	static override styles = css`
 		${FENIX_ICON_BASE_CSS}
@@ -143,6 +182,13 @@ export class FxTable extends FxElement {
 		table {
 			width: 100%;
 			border-collapse: collapse;
+			/* Distribuição das colunas. "auto" (padrão) dimensiona pelo conteúdo;
+			   "fixed" respeita as larguras declaradas (<fx-column width> / <col>).
+			   Ligue por atributo (fixed-layout) ou pelo token. */
+			table-layout: var(--fx-table-layout, auto);
+		}
+		:host([fixed-layout]) table {
+			table-layout: fixed;
 		}
 		th {
 			text-align: left;
@@ -513,29 +559,56 @@ export class FxTable extends FxElement {
 		this.toggleAttr("no-borders-x", Boolean(value));
 	}
 
+	/**
+	 * Layout fixo das colunas (`table-layout: fixed`), que faz as larguras
+	 * declaradas em `<fx-column width>` / `<col>` serem respeitadas ao pé da
+	 * letra. Sem ele o navegador dimensiona pelo conteúdo (`auto`).
+	 */
+	get fixedLayout(): boolean {
+		return this.hasAttr("fixed-layout");
+	}
+	set fixedLayout(value: boolean) {
+		this.toggleAttr("fixed-layout", Boolean(value));
+	}
+
 	private get columns(): {
 		field: string;
 		header: string;
 		sortable: boolean;
 		filterable: boolean;
 		align: string;
+		width: string;
+		minWidth: string;
+		part: string;
 		template?: HTMLElement;
 		directTemplate?: string;
 	}[] {
-		return [...this.querySelectorAll("fx-column")].map((c) => {
+		return [...this.querySelectorAll("fx-column")].map((c, i) => {
 			const tpl = this._resolveCellTemplate(c);
 			const direct = tpl ? undefined : c.innerHTML.trim();
 			const align = c.getAttribute("align") ?? "left";
+			const field = c.getAttribute("field") ?? "";
+			const header = c.getAttribute("header") ?? "";
 			return {
-				field: c.getAttribute("field") ?? "",
-				header: c.getAttribute("header") ?? "",
+				field,
+				header,
 				sortable: c.hasAttribute("sortable"),
 				filterable: c.hasAttribute("filterable"),
 				align: ["left", "center", "right", "justify", "start", "end"].includes(align) ? align : "left",
+				// `width` vai para o <col> (colgroup); `min-width` vai inline no
+				// th/td, porque <col> não honra min-width nos browsers.
+				width: cssLength(c.getAttribute("width")),
+				minWidth: cssLength(c.getAttribute("min-width")),
+				part: colPart(field, header, i),
 				template: tpl ?? undefined,
 				directTemplate: direct || undefined,
 			};
 		});
+	}
+
+	/** `style` de `th`/`td`: alinhamento + piso de largura opcional. */
+	private _cellStyle(c: { align: string; minWidth: string }): string {
+		return c.minWidth ? `text-align:${c.align};min-width:${c.minWidth}` : `text-align:${c.align}`;
 	}
 
 	/**
@@ -602,10 +675,10 @@ export class FxTable extends FxElement {
 		this._columnObserver.observe(this, {
 			childList: true,
 			subtree: true,
-			// Colunas com header/field/align/sortable/filterable alterados
+			// Colunas com header/field/align/sortable/filterable/width alterados
 			// em runtime também precisam re-renderizar.
 			attributes: true,
-			attributeFilter: ["header", "field", "align", "sortable", "filterable"],
+			attributeFilter: ["header", "field", "align", "sortable", "filterable", "width", "min-width"],
 		});
 	}
 
@@ -743,8 +816,17 @@ export class FxTable extends FxElement {
 				}</div>`
 			: "";
 
+		// <colgroup> 1:1 com as colunas: carrega a largura declarada na
+		// <fx-column width> e dá ao app um alvo de CSS por coluna
+		// (`::part(col-<campo>)`) mesmo sem declarar atributo nenhum.
+		const colgroupHtml = cols.length
+			? `<colgroup>${cols.map((c) => `<col part="col col-${c.part}"${c.width ? ` style="width:${c.width}"` : ""}>`).join("")}</colgroup>`
+			: "";
+
+		// Uma célula de cabeçalho POR COLUNA: coluna sem `header` (ações no fim,
+		// ou uma coluna do meio sem título) mantém o alinhamento com o corpo e
+		// com o <colgroup> — antes o <th> era omitido e a linha "andava".
 		const headHtml = cols
-			.filter((c) => c.header)
 			.map((c) => {
 				const isSorted = this.sortField === c.field;
 				const ind = isSorted
@@ -755,14 +837,21 @@ export class FxTable extends FxElement {
 						? "\u21C5"
 						: "";
 				const activeClass = isSorted ? "active" : "";
-				return `<th part="header" class="${c.sortable ? "sortable" : ""}" style="text-align:${c.align}" data-field="${esc(c.field)}">${esc(c.header)}${ind ? `<span class="sort-ind ${activeClass}">${ind}</span>` : ""}</th>`;
+				const sortable = c.sortable && Boolean(c.header);
+				const label = c.header
+					? `${esc(c.header)}${ind ? `<span class="sort-ind ${activeClass}">${ind}</span>` : ""}`
+					: "";
+				return `<th part="header header-${c.part}"${sortable ? ' class="sortable"' : ""} style="${this._cellStyle(c)}" data-field="${esc(c.field)}">${label}</th>`;
 			})
 			.join("");
 
 		const hasHeader = cols.some((c) => c.header);
 
+		// Linha de filtros também 1:1 com as colunas: só as `filterable` recebem
+		// input, mas todas recebem a célula — antes, com colunas mistas, o input
+		// de uma coluna aparecia sob o cabeçalho da anterior.
 		const filterRow = hasHeader && cols.some((c) => c.filterable)
-			? `<tr class="filter-row">${cols.filter((c) => c.filterable).map((c) => `<th style="text-align:${c.align}">${c.filterable ? `<input class="filter" autocomplete="off" data-field="${esc(c.field)}" placeholder="${esc("Filtrar…")}" value="${esc(this.filters[c.field] ?? "")}">` : ""}</th>`).join("")}</tr>`
+			? `<tr class="filter-row">${cols.map((c) => `<th part="filter-cell" style="${this._cellStyle(c)}">${c.filterable ? `<input class="filter" autocomplete="off" data-field="${esc(c.field)}" placeholder="${esc("Filtrar…")}" value="${esc(this.filters[c.field] ?? "")}">` : ""}</th>`).join("")}</tr>`
 			: "";
 
 
@@ -789,12 +878,12 @@ export class FxTable extends FxElement {
 							.map((c, j) => {
 								const tpl = c.template?.innerHTML ?? c.directTemplate;
 								if (!tpl) {
-									return `<td part="cell" style="text-align:${c.align}">${esc(String(row[c.field] ?? ""))}</td>`;
+									return `<td part="cell cell-${c.part}" style="${this._cellStyle(c)}">${esc(String(row[c.field] ?? ""))}</td>`;
 								}
 								const html = renderCell(tpl, row, c.field);
 								const slotName = `r${i}c${j}`;
 								cellOuts.set(slotName, html);
-								return `<td part="cell" style="text-align:${c.align}"><slot name="${slotName}">${html}</slot></td>`;
+								return `<td part="cell cell-${c.part}" style="${this._cellStyle(c)}"><slot name="${slotName}">${html}</slot></td>`;
 							})
 							.join("");
 						return `<tr part="row" data-index="${i}">${tds}</tr>`;
@@ -845,6 +934,7 @@ export class FxTable extends FxElement {
 		// gargalo em tabelas grandes (busca por tecla, paginação, reload).
 		const shellKey = [
 			toolbarHtml,
+			colgroupHtml,
 			headHtml,
 			filterRow,
 			pagerHtml,
@@ -871,6 +961,7 @@ export class FxTable extends FxElement {
         <div class="table-wrap">
           <div class="scroll">
             <table part="table">
+              ${colgroupHtml}
               ${hasHeader ? `<thead><tr>${headHtml}</tr>${filterRow}</thead>` : ""}
               <tbody>${bodyHtml}</tbody>
             </table>

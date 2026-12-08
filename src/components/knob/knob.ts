@@ -27,13 +27,15 @@ export class FxKnob extends FxFormElement {
       justify-content: center;
       font-family: var(--fx-font-family);
       font-size: var(--fx-font-size);
-      --_size: 100px;
+      /* Tamanho: preset por atributo size, sobrescrevível com --fx-knob-size
+         no elemento (CSS/classe) sem precisar de um novo preset. */
+      --_size: var(--fx-knob-size, 100px);
       --_stroke-width: 8px;
       --_value-color: var(--fx-color-primary);
       --_range-color: var(--fx-border-default);
     }
-    :host([size='sm']) { --_size: 60px; }
-    :host([size='lg']) { --_size: 140px; }
+    :host([size='sm']) { --_size: var(--fx-knob-size, 60px); }
+    :host([size='lg']) { --_size: var(--fx-knob-size, 140px); }
     .knob {
       position: relative;
       width: var(--_size);
