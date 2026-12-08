@@ -4,83 +4,6 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) �
 Versionamento [SemVer](https://semver.org/lang/pt-BR/).
 Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-reis/FenixUI/releases).
 
-## [2.0.0] — 2026-11-10
-
-### Alterado (BREAKING)
-
-- **Eventos: nomes nunca mais competem entre componentes.** Eventos de Web
-  Component são `CustomEvent` `composed`/`bubbles` e sobem a árvore até qualquer
-  ancestral. Como vários componentes usavam nomes genéricos (`change`, `select`,
-  `open`, `complete`…), um evento disparado num filho era capturado pelo listener
-  de um componente pai — o caso clássico do `<fx-input>` (digitação → `change`)
-  dentro de um `<fx-tabs>` (troca de aba → `change`): o handler da aba recebia o
-  texto digitado no input. Agora:
-  - **eventos de valor** (`input`, `change`, `valueChange`, `checkedChange`,
-    `valuesChange`, `autofill`) existem **só** nos componentes form-associated e
-    seguem alimentando o two-way binding (`v-model`, `[(value)]`, `onInput`);
-  - **todos os demais** são namespaced em `fx-<componente>-<ação>`
-    (ex.: `fx-tabs-change`, `fx-dialog-open`), então a mesma string **nunca** é
-    emitida por dois componentes.
-  Fonte única dos nomes: `src/core/events.ts` (`FX_EVENT` / `FX_COMPONENT_EVENTS`),
-  protegido pelo teste-guarda `src/core/events.test.ts`.
-
-  | Componente | Antes | Agora |
-  |---|---|---|
-  | fx-tabs | `change` | `fx-tabs-change` |
-  | fx-accordion | `change` | `fx-accordion-change` |
-  | fx-accordion-panel | `fx-accordion-toggle` | `fx-accordion-panel-toggle` |
-  | fx-alert | `dismiss` | `fx-alert-dismiss` |
-  | fx-breadcrumb | `select` | `fx-breadcrumb-select` |
-  | fx-calendar | `change` | `fx-calendar-change` |
-  | fx-carousel | `change` | `fx-carousel-change` |
-  | fx-chip | `remove`, `chip-click` | `fx-chip-remove`, `fx-chip-click` |
-  | fx-confirmpopup | `accept`, `reject` | `fx-confirmpopup-accept`, `fx-confirmpopup-reject` |
-  | fx-dialog | `open`, `close` | `fx-dialog-open`, `fx-dialog-close` |
-  | fx-drawer | `open`, `close` | `fx-drawer-open`, `fx-drawer-close` |
-  | fx-dropdown | `select` | `fx-dropdown-select` |
-  | fx-menu | `select` | `fx-menu-select` |
-  | fx-orderlist | `reorder`, `selection-change` | `fx-orderlist-reorder`, `fx-orderlist-selection-change` |
-  | fx-pagination | `page-change` | `fx-pagination-page-change` |
-  | fx-password-strength | `change` | `fx-password-strength-change` |
-  | fx-picklist | `move-to-source`, `move-to-target`, `selection-change-source`, `selection-change-target` | `fx-picklist-move-to-source`, `fx-picklist-move-to-target`, `fx-picklist-selection-change-source`, `fx-picklist-selection-change-target` |
-  | fx-popover | `show`, `hide` | `fx-popover-show`, `fx-popover-hide` |
-  | fx-progress | `complete` | `fx-progress-complete` |
-  | fx-stepper | `change`, `complete` | `fx-stepper-change`, `fx-stepper-complete` |
-  | fx-table | `sort-change`, `filter-change`, `page-change`, `row-click` | `fx-table-sort-change`, `fx-table-filter-change`, `fx-table-page-change`, `fx-table-row-click` |
-  | fx-tree | `select` | `fx-tree-select` |
-  | fx-autocomplete | `select` | `fx-autocomplete-select` |
-  | fx-datepicker | `invalid` | `fx-datepicker-invalid` |
-  | fx-editor | `ready`, `focus`, `blur`, `editor-error` | `fx-editor-ready`, `fx-editor-focus`, `fx-editor-blur`, `fx-editor-error` |
-  | fx-fileupload | `select`, `remove`, `complete` | `fx-fileupload-select`, `fx-fileupload-remove`, `fx-fileupload-complete` |
-
-  Sintaxe por stack (ex.: `fx-tabs-change`): Vue `@fx-tabs-change` · React 19
-  `onfx-tabs-change` · Angular/Svelte/HTML `addEventListener('fx-tabs-change', …)`.
-
-### Adicionado
-
-- **Handlers de evento tipados por framework** (`src/core/jsx.ts`): `FxEventHandlers<Tag>`
-  + `FxEventDetailMap` adicionam a cada `Fx*Props` as props de handler nas duas
-  convenções — Vue `onFxTabsChange` e React 19 `onfx-tabs-change` — com `e.detail`
-  tipado. Vale para `@wrrdev/fenix-ui/jsx`, `/vue` e `/react`.
-- **`fx-drawer`** passa a emitir `fx-drawer-open` (simetria com `fx-dialog`).
-- Páginas **Tipagens** e **Migração** e as tabelas de **Eventos** de cada componente
-  agora mostram a sintaxe do handler por framework.
-
-### Corrigido
-
-- O handler de um componente pai não é mais disparado por eventos de componentes
-  filhos (ex.: digitar num `<fx-input>` dentro de um `<fx-tabs>` não aciona mais o
-  listener de troca de aba).
-
-### Notas de migração
-
-- Troque o nome do evento nas escutas conforme a tabela acima. **Não há alias**:
-  manter o nome antigo reintroduziria exatamente a colisão.
-- Os eventos de **valor** (`input`, `change`, `valueChange`, `checkedChange`,
-  `valuesChange`, `autofill`) **não mudam** — `v-model`, `[(value)]` e `onInput`
-  seguem idênticos.
-
-
 ## [Não lançado]
 
 ### Adicionado
@@ -145,20 +68,6 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 
 ### Corrigido
 
-- **`fx-tooltip` / diretiva `fx-tooltip` recortados por ancestral com `overflow: hidden`**:
-  a dica era `position: absolute` dentro do elemento e era cortada por qualquer
-  ancestral com overflow (card, container com scroll). A diretiva agora renderiza
-  a bolha num **layer no `<body>`** com `position: fixed` (coordenadas do
-  `getBoundingClientRect()` do alvo, com clamp na viewport e reposicionamento em
-  scroll/resize); o componente `<fx-tooltip>` detecta o ancestral com overflow e
-  troca para `fixed`, preservando `::part(bubble)`. A dica aparece inteira mesmo
-  dentro de `overflow: hidden`.
-- **Diretiva `fx-tooltip` movia o elemento-alvo (ex.: ícone)**: `init()` injetava
-  `position: relative` no próprio elemento e a bolha era filha dele — o que mudava
-  o layout/posição do ícone. A diretiva deixou de tocar no estilo do alvo: a bolha
-  vive no layer do `<body>` (`data-fx-tooltip-layer`, token `--fx-z-tooltip`).
-- **Novo token `z.tooltip` (`--fx-z-tooltip`, padrão 1300)** para a camada das dicas
-  (topo da pilha — acima de modais e toasts, para a dica aparecer também dentro de dialogs).
 - **`fx-accordion-header` ausente nas tipagens Vue/IntelliSense**: a tag não
   aparecia no autocomplete/validação de templates (Volar) porque faltava em
   `GlobalComponents` e `IntrinsicElementAttributes` (`src/core/vue.ts`) e no
@@ -291,6 +200,132 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
   e `--fx-button-outline-bg` (padrão `var(--fx-surface-background)`, fundo da
   variante `outline` do `fx-button`). Todos aparecem em *Tokens de tema*,
   *Variáveis de componente* e nos docs de `fx-drawer`/`fx-button`/`fx-toast`.
+
+## [2.2.0] — 2026-12-08
+
+### Alterado (BREAKING)
+
+- **`<fx-tooltip>` (componente) passa a renderizar a bolha na camada do `<body>`**
+  — a mesma usada pela diretiva (`#fx-tooltip-layer`). O posicionamento deixou de
+  ser `absolute` dentro do Shadow DOM e virou `fixed` na camada, calculado a partir
+  do `getBoundingClientRect()` do host. Para quem consome:
+  - **`::part(bubble)` não se aplica mais** (a bolha está fora da shadow tree).
+    Estilize por variáveis: `--fx-tooltip-bg`, `--fx-tooltip-color`,
+    `--fx-tooltip-font-size`, `--fx-tooltip-padding-x`, `--fx-tooltip-padding-y`,
+    `--fx-tooltip-radius`, `--fx-tooltip-shadow` e `--fx-tooltip-max-width` —
+    declaradas no próprio `<fx-tooltip>`, elas são copiadas para a bolha;
+  - o `:host` deixou de ser `position: relative` (não é mais necessário);
+  - o atributo interno `data-fixed` não existe mais (era o modo de escape antigo).
+- **Flip automático da dica**: quando não há espaço do lado pedido, ela troca para
+  o lado oposto em vez de ficar por cima do próprio alvo depois do clamp.
+
+### Corrigido
+
+- **`fx-tooltip` recortado por ancestral com `overflow` — agora nos DOIS caminhos
+  (componente e diretiva)**: a bolha vive numa camada única no `<body>`, então card
+  com `overflow: hidden` (inclusive o `rounded-xl overflow-hidden` de balões de
+  chat) e container com scroll não cortam mais a dica.
+- **Dica "descolada" do alvo dentro de ancestral com containing block**:
+  `transform`, `filter`, `backdrop-filter`, `contain`, `content-visibility`,
+  `container-type` e `will-change` fazem um ancestral virar containing block de
+  `position: fixed`. Com a camada no `<body>` — e subindo para o `<html>` quando o
+  próprio `<body>` cria containing block — as coordenadas de viewport valem sempre.
+- **Diretiva `fx-tooltip` movia o elemento-alvo (ex.: ícone)**: `init()` injetava
+  `position: relative` no próprio elemento e a bolha era filha dele — o que mudava
+  o layout/posição do ícone. A diretiva não toca mais no estilo do alvo.
+- **`destroyFxTooltipDirective()`** passou a limpar de verdade: remove o layer, o
+  `<style>` compartilhado e os listeners de `scroll`/`resize`, e não instancia o
+  manager quando a diretiva nunca foi inicializada (importante no HMR do Vue).
+
+### Adicionado
+
+- **Token `z.tooltip` (`--fx-z-tooltip`, padrão 1300)** — camada das dicas, acima
+  do modal (1100) e do toast (1200). Suba com
+  `setTokens({ z: { tooltip: '2000' } })` se o app empilhar toasts mais alto.
+- **Variáveis `--fx-tooltip-*`** para estilo da bolha (ver acima) e
+  **`aria-describedby`** ligado ao alvo enquanto a dica está visível (o valor
+  anterior do atributo é restaurado ao esconder).
+- **`src/core/floating.ts`**: camada, CSS e cálculo de posição compartilhados entre
+  componente e diretiva — uma única fonte para os dois caminhos.
+- **`hasFixedContainingBlockAncestor()`** em `src/core/dom.ts` (detecção de
+  containing block para `fixed`), com teste próprio.
+
+## [2.0.0] — 2026-11-10
+
+### Alterado (BREAKING)
+
+- **Eventos: nomes nunca mais competem entre componentes.** Eventos de Web
+  Component são `CustomEvent` `composed`/`bubbles` e sobem a árvore até qualquer
+  ancestral. Como vários componentes usavam nomes genéricos (`change`, `select`,
+  `open`, `complete`…), um evento disparado num filho era capturado pelo listener
+  de um componente pai — o caso clássico do `<fx-input>` (digitação → `change`)
+  dentro de um `<fx-tabs>` (troca de aba → `change`): o handler da aba recebia o
+  texto digitado no input. Agora:
+  - **eventos de valor** (`input`, `change`, `valueChange`, `checkedChange`,
+    `valuesChange`, `autofill`) existem **só** nos componentes form-associated e
+    seguem alimentando o two-way binding (`v-model`, `[(value)]`, `onInput`);
+  - **todos os demais** são namespaced em `fx-<componente>-<ação>`
+    (ex.: `fx-tabs-change`, `fx-dialog-open`), então a mesma string **nunca** é
+    emitida por dois componentes.
+  Fonte única dos nomes: `src/core/events.ts` (`FX_EVENT` / `FX_COMPONENT_EVENTS`),
+  protegido pelo teste-guarda `src/core/events.test.ts`.
+
+  | Componente | Antes | Agora |
+  |---|---|---|
+  | fx-tabs | `change` | `fx-tabs-change` |
+  | fx-accordion | `change` | `fx-accordion-change` |
+  | fx-accordion-panel | `fx-accordion-toggle` | `fx-accordion-panel-toggle` |
+  | fx-alert | `dismiss` | `fx-alert-dismiss` |
+  | fx-breadcrumb | `select` | `fx-breadcrumb-select` |
+  | fx-calendar | `change` | `fx-calendar-change` |
+  | fx-carousel | `change` | `fx-carousel-change` |
+  | fx-chip | `remove`, `chip-click` | `fx-chip-remove`, `fx-chip-click` |
+  | fx-confirmpopup | `accept`, `reject` | `fx-confirmpopup-accept`, `fx-confirmpopup-reject` |
+  | fx-dialog | `open`, `close` | `fx-dialog-open`, `fx-dialog-close` |
+  | fx-drawer | `open`, `close` | `fx-drawer-open`, `fx-drawer-close` |
+  | fx-dropdown | `select` | `fx-dropdown-select` |
+  | fx-menu | `select` | `fx-menu-select` |
+  | fx-orderlist | `reorder`, `selection-change` | `fx-orderlist-reorder`, `fx-orderlist-selection-change` |
+  | fx-pagination | `page-change` | `fx-pagination-page-change` |
+  | fx-password-strength | `change` | `fx-password-strength-change` |
+  | fx-picklist | `move-to-source`, `move-to-target`, `selection-change-source`, `selection-change-target` | `fx-picklist-move-to-source`, `fx-picklist-move-to-target`, `fx-picklist-selection-change-source`, `fx-picklist-selection-change-target` |
+  | fx-popover | `show`, `hide` | `fx-popover-show`, `fx-popover-hide` |
+  | fx-progress | `complete` | `fx-progress-complete` |
+  | fx-stepper | `change`, `complete` | `fx-stepper-change`, `fx-stepper-complete` |
+  | fx-table | `sort-change`, `filter-change`, `page-change`, `row-click` | `fx-table-sort-change`, `fx-table-filter-change`, `fx-table-page-change`, `fx-table-row-click` |
+  | fx-tree | `select` | `fx-tree-select` |
+  | fx-autocomplete | `select` | `fx-autocomplete-select` |
+  | fx-datepicker | `invalid` | `fx-datepicker-invalid` |
+  | fx-editor | `ready`, `focus`, `blur`, `editor-error` | `fx-editor-ready`, `fx-editor-focus`, `fx-editor-blur`, `fx-editor-error` |
+  | fx-fileupload | `select`, `remove`, `complete` | `fx-fileupload-select`, `fx-fileupload-remove`, `fx-fileupload-complete` |
+
+  Sintaxe por stack (ex.: `fx-tabs-change`): Vue `@fx-tabs-change` · React 19
+  `onfx-tabs-change` · Angular/Svelte/HTML `addEventListener('fx-tabs-change', …)`.
+
+### Adicionado
+
+- **Handlers de evento tipados por framework** (`src/core/jsx.ts`): `FxEventHandlers<Tag>`
+  + `FxEventDetailMap` adicionam a cada `Fx*Props` as props de handler nas duas
+  convenções — Vue `onFxTabsChange` e React 19 `onfx-tabs-change` — com `e.detail`
+  tipado. Vale para `@wrrdev/fenix-ui/jsx`, `/vue` e `/react`.
+- **`fx-drawer`** passa a emitir `fx-drawer-open` (simetria com `fx-dialog`).
+- Páginas **Tipagens** e **Migração** e as tabelas de **Eventos** de cada componente
+  agora mostram a sintaxe do handler por framework.
+
+### Corrigido
+
+- O handler de um componente pai não é mais disparado por eventos de componentes
+  filhos (ex.: digitar num `<fx-input>` dentro de um `<fx-tabs>` não aciona mais o
+  listener de troca de aba).
+
+### Notas de migração
+
+- Troque o nome do evento nas escutas conforme a tabela acima. **Não há alias**:
+  manter o nome antigo reintroduziria exatamente a colisão.
+- Os eventos de **valor** (`input`, `change`, `valueChange`, `checkedChange`,
+  `valuesChange`, `autofill`) **não mudam** — `v-model`, `[(value)]` e `onInput`
+  seguem idênticos.
+
 
 ## [1.6.0] — 2026-11-05
 

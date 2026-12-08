@@ -10,45 +10,33 @@
  *   fx-tooltip           — Conteúdo do tooltip (texto ou HTML)
  *   fx-tooltip-position  — Posição: top | bottom | left | right (padrão: top)
  *   fx-tooltip-html      — Se presente, trata o conteúdo como HTML
+ *
+ * A bolha é renderizada na camada compartilhada do `<body>`
+ * (`#fx-tooltip-layer`, ver `src/core/floating.ts`) com `position: fixed`:
+ * nenhum ancestral com `overflow` a recorta e nenhum ancestral com
+ * `transform`/`filter`/`contain` a desloca. O elemento-alvo nunca é alterado —
+ * nada de `position: relative` injetado nem bolha como filha dele.
  */
 
 import { isDomAvailable } from '../../core/dom';
+import {
+  TOOLTIP_HIDE_DELAY,
+  TOOLTIP_SHOW_DELAY,
+  TOOLTIP_VISIBLE_CLASS,
+  copyTooltipVars,
+  createTooltipBubble,
+  disposeTooltipLayer,
+  ensureTooltipLayer,
+  linkTooltipAria,
+  normalizeTooltipPlacement,
+  positionTooltipBubble,
+  releaseTooltipLayer,
+  type FxTooltipPlacement,
+} from '../../core/floating';
 
 export interface FxTooltipConfig {
-  position: 'top' | 'bottom' | 'left' | 'right';
+  position: FxTooltipPlacement;
   html: boolean;
-}
-
-const DEFAULT_CONFIG: FxTooltipConfig = {
-  position: 'top',
-  html: false,
-};
-
-const TOOLTIP_GAP = 6;
-const VIEWPORT_MARGIN = 8;
-const TOOLTIP_LAYER_ID = 'fx-tooltip-layer';
-
-/**
- * Layer único no <body> onde as bolhas vivem.
- *
- * Fica fora de qualquer ancestral com `overflow` e de contextos de empilhamento
- * do alvo — por isso a dica nunca é recortada nem altera o layout/posição do
- * elemento em que a diretiva foi aplicada (ex.: um ícone).
- */
-function getTooltipLayer(): HTMLElement {
-  let layer = document.getElementById(TOOLTIP_LAYER_ID);
-  if (!layer) {
-    layer = document.createElement('div');
-    layer.id = TOOLTIP_LAYER_ID;
-    layer.setAttribute('data-fx-tooltip-layer', '');
-    const s = layer.style;
-    s.position = 'fixed';
-    s.inset = '0';
-    s.pointerEvents = 'none';
-    s.zIndex = 'var(--fx-z-tooltip, 1300)';
-    (document.body ?? document.documentElement).appendChild(layer);
-  }
-  return layer;
 }
 
 /**
@@ -69,9 +57,8 @@ class TooltipBehavior {
   }
 
   private parseConfig(): FxTooltipConfig {
-    const position = this.element.getAttribute('fx-tooltip-position') as FxTooltipConfig['position'];
     return {
-      position: position && ['top', 'bottom', 'left', 'right'].includes(position) ? position : DEFAULT_CONFIG.position,
+      position: normalizeTooltipPlacement(this.element.getAttribute('fx-tooltip-position')),
       html: this.element.hasAttribute('fx-tooltip-html'),
     };
   }
@@ -92,16 +79,14 @@ class TooltipBehavior {
   private createTooltipElement(): void {
     const content = this.element.getAttribute('fx-tooltip');
     if (!content) return;
-    this.tooltipElement = document.createElement('span');
-    this.tooltipElement.setAttribute('role', 'tooltip');
-    this.tooltipElement.setAttribute('data-fx-tooltip', '');
-    this.tooltipElement.className = `fx-tooltip-bubble fx-tooltip-${this.config.position}`;
+    const bubble = createTooltipBubble(this.config.position);
     if (this.config.html) {
-      this.tooltipElement.innerHTML = content;
+      bubble.innerHTML = content;
     } else {
-      this.tooltipElement.textContent = content;
+      bubble.textContent = content;
     }
-    getTooltipLayer().appendChild(this.tooltipElement);
+    ensureTooltipLayer()?.appendChild(bubble);
+    this.tooltipElement = bubble;
   }
 
   private show = (): void => {
@@ -110,11 +95,13 @@ class TooltipBehavior {
       this.hideTimeout = null;
     }
     this.showTimeout = window.setTimeout(() => {
-      if (!this.tooltipElement) return;
+      const bubble = this.tooltipElement;
+      if (!bubble) return;
       this.positionBubble();
-      this.tooltipElement.classList.add('fx-tooltip-visible');
+      bubble.classList.add(TOOLTIP_VISIBLE_CLASS);
+      linkTooltipAria(this.element, bubble.id);
       this.visible = true;
-    }, 100);
+    }, TOOLTIP_SHOW_DELAY);
   };
 
   private hide = (): void => {
@@ -124,10 +111,11 @@ class TooltipBehavior {
     }
     this.hideTimeout = window.setTimeout(() => {
       if (this.tooltipElement) {
-        this.tooltipElement.classList.remove('fx-tooltip-visible');
+        this.tooltipElement.classList.remove(TOOLTIP_VISIBLE_CLASS);
       }
+      linkTooltipAria(this.element, null);
       this.visible = false;
-    }, 50);
+    }, TOOLTIP_HIDE_DELAY);
   };
 
   /** Reposiciona enquanto visível (scroll interno, resize). */
@@ -138,61 +126,34 @@ class TooltipBehavior {
   /**
    * Posiciona a bolha com `position: fixed` a partir do rect do alvo.
    *
-   * A bolha vive no layer do <body>, então coordenadas fixas são relativas à
+   * A bolha vive no layer do `<body>`, então coordenadas fixas são relativas à
    * viewport e ignoram qualquer `overflow` do ancestral — e o elemento-alvo
    * permanece intocado (nada de `position: relative` injetado).
    */
   private positionBubble(): void {
     const bubble = this.tooltipElement;
     if (!bubble) return;
-    const anchor = this.element.getBoundingClientRect();
-    const bw = bubble.offsetWidth;
-    const bh = bubble.offsetHeight;
-    const gap = TOOLTIP_GAP;
-    const margin = VIEWPORT_MARGIN;
-
-    let left = 0;
-    let top = 0;
-    switch (this.config.position) {
-      case 'bottom':
-        left = anchor.left + anchor.width / 2 - bw / 2;
-        top = anchor.bottom + gap;
-        break;
-      case 'left':
-        left = anchor.left - gap - bw;
-        top = anchor.top + anchor.height / 2 - bh / 2;
-        break;
-      case 'right':
-        left = anchor.right + gap;
-        top = anchor.top + anchor.height / 2 - bh / 2;
-        break;
-      case 'top':
-      default:
-        left = anchor.left + anchor.width / 2 - bw / 2;
-        top = anchor.top - gap - bh;
-        break;
-    }
-
-    // Mantém a bolha dentro da viewport.
-    left = Math.max(margin, Math.min(left, window.innerWidth - bw - margin));
-    top = Math.max(margin, Math.min(top, window.innerHeight - bh - margin));
-
-    bubble.style.left = `${Math.round(left)}px`;
-    bubble.style.top = `${Math.round(top)}px`;
-
-    // Seta aponta para o centro do alvo (mesmo após o clamp).
-    const centerX = anchor.left + anchor.width / 2;
-    const centerY = anchor.top + anchor.height / 2;
-    bubble.style.setProperty('--fx-tooltip-arrow-x', `${Math.round(Math.max(12, Math.min(centerX - left, bw - 12)))}px`);
-    bubble.style.setProperty('--fx-tooltip-arrow-y', `${Math.round(Math.max(12, Math.min(centerY - top, bh - 12)))}px`);
+    // Variáveis `--fx-tooltip-*` declaradas no alvo acompanham a bolha portalada.
+    copyTooltipVars(this.element, bubble);
+    positionTooltipBubble({
+      bubble,
+      anchor: this.element.getBoundingClientRect(),
+      position: this.config.position,
+    });
   }
 
-  public update(): void {
-    this.config = this.parseConfig();
+  private removeBubble(): void {
     if (this.tooltipElement) {
       this.tooltipElement.remove();
       this.tooltipElement = null;
     }
+    linkTooltipAria(this.element, null);
+    releaseTooltipLayer();
+  }
+
+  public update(): void {
+    this.config = this.parseConfig();
+    this.removeBubble();
     this.visible = false;
     this.createTooltipElement();
   }
@@ -207,10 +168,7 @@ class TooltipBehavior {
     if (this.showTimeout) clearTimeout(this.showTimeout);
     if (this.hideTimeout) clearTimeout(this.hideTimeout);
     this.visible = false;
-    if (this.tooltipElement) {
-      this.tooltipElement.remove();
-      this.tooltipElement = null;
-    }
+    this.removeBubble();
   }
 }
 
@@ -221,10 +179,8 @@ class FxTooltipManager {
   private static instance: FxTooltipManager | null = null;
   private observer: MutationObserver | null = null;
   private behaviors: Map<HTMLElement, TooltipBehavior> = new Map();
-  private injectedStyles: HTMLStyleElement | null = null;
 
   private constructor() {
-    this.injectStyles();
     this.observe();
     this.processExistingElements();
   }
@@ -242,6 +198,17 @@ class FxTooltipManager {
   }
 
   /**
+   * Destrói a instância ativa — sem criar uma nova só para destruir.
+   *
+   * `destroyFxTooltipDirective()` usa este caminho: chamar `getInstance()`
+   * ali injetaria observer/listeners em quem nunca inicializou a diretiva
+   * (e, em SSR/teardown, tocaria no DOM sem necessidade).
+   */
+  public static destroyInstance(): void {
+    FxTooltipManager.instance?.destroy();
+  }
+
+  /**
    * Quantos tooltips estão ativamente gerenciados.
    *
    * Deve acompanhar o número de elementos `[fx-tooltip]` no documento: um
@@ -250,14 +217,6 @@ class FxTooltipManager {
    */
   public get activeCount(): number {
     return this.behaviors.size;
-  }
-
-  private injectStyles(): void {
-    if (document.getElementById('fx-tooltip-directive-styles')) return;
-    this.injectedStyles = document.createElement('style');
-    this.injectedStyles.id = 'fx-tooltip-directive-styles';
-    this.injectedStyles.textContent = getTooltipStyles();
-    document.head.appendChild(this.injectedStyles);
   }
 
   private observe(): void {
@@ -401,78 +360,16 @@ class FxTooltipManager {
     }
     this.behaviors.forEach((behavior) => behavior.destroy());
     this.behaviors.clear();
-    if (this.injectedStyles) {
-      this.injectedStyles.remove();
-      this.injectedStyles = null;
-    }
-    // Remove o layer das bolhas (elas vivem no <body>, fora do alvo).
-    document.getElementById(TOOLTIP_LAYER_ID)?.remove();
+    // Remove o layer das bolhas e o <style> compartilhado (as bolhas vivem no
+    // <body>, fora do alvo — e continuam válidas para as do componente).
+    disposeTooltipLayer();
     FxTooltipManager.instance = null;
   }
 }
 
-/**
- * Retorna os estilos CSS para os tooltips.
- */
-function getTooltipStyles(): string {
-  return /* css */ `
-    .fx-tooltip-bubble {
-      position: fixed;
-      background: var(--fx-text-default, #1e293b);
-      color: var(--fx-surface-background, #fff);
-      font-family: var(--fx-font-family, system-ui, -apple-system, sans-serif);
-      font-size: calc(var(--fx-font-size, 14px) - 2px);
-      line-height: 1.45;
-      padding: var(--fx-space-xs, 4px) var(--fx-space-md, 12px);
-      border-radius: var(--fx-radius-sm, 4px);
-      box-shadow: var(--fx-shadow-md, 0 4px 6px -1px rgba(0, 0, 0, 0.1));
-      width: max-content;
-      min-width: 60px;
-      max-width: var(--fx-tooltip-max-width, 320px);
-      white-space: normal;
-      text-align: center;
-      opacity: 0;
-      visibility: hidden;
-      transition: opacity var(--fx-motion-duration-fast, 150ms) var(--fx-motion-easing, ease);
-      z-index: var(--fx-z-tooltip, 1300);
-      pointer-events: none;
-    }
-
-    .fx-tooltip-bubble.fx-tooltip-visible {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .fx-tooltip-bubble::after {
-      content: '';
-      position: absolute;
-      border: 5px solid transparent;
-    }
-    .fx-tooltip-top::after {
-      top: 100%;
-      left: var(--fx-tooltip-arrow-x, 50%);
-      transform: translateX(-50%);
-      border-top-color: var(--fx-text-default, #1e293b);
-    }
-    .fx-tooltip-bottom::after {
-      bottom: 100%;
-      left: var(--fx-tooltip-arrow-x, 50%);
-      transform: translateX(-50%);
-      border-bottom-color: var(--fx-text-default, #1e293b);
-    }
-    .fx-tooltip-left::after {
-      left: 100%;
-      top: var(--fx-tooltip-arrow-y, 50%);
-      transform: translateY(-50%);
-      border-left-color: var(--fx-text-default, #1e293b);
-    }
-    .fx-tooltip-right::after {
-      right: 100%;
-      top: var(--fx-tooltip-arrow-y, 50%);
-      transform: translateY(-50%);
-      border-right-color: var(--fx-text-default, #1e293b);
-    }
-  `;
+/** Handler do adiamento até o DOM existir (removível pelo destroy). */
+function onDomReady(): void {
+  FxTooltipManager.getInstance();
 }
 
 /**
@@ -486,9 +383,7 @@ function getTooltipStyles(): string {
 export function defineFxTooltipDirective(): void {
   if (typeof window === 'undefined') return;
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      FxTooltipManager.getInstance();
-    });
+    document.addEventListener('DOMContentLoaded', onDomReady, { once: true });
   } else {
     FxTooltipManager.getInstance();
   }
@@ -507,8 +402,12 @@ export function fxTooltipActiveCount(): number {
 
 /**
  * Destrói a diretiva fx-tooltip e limpa todos os recursos.
+ *
+ * Remove listeners (`scroll`/`resize`), timers, bolhas e o layer do `<body>`.
+ * Não cria a instância se a diretiva nunca foi inicializada.
  */
 export function destroyFxTooltipDirective(): void {
-  FxTooltipManager.getInstance().destroy();
+  if (!isDomAvailable()) return;
+  document.removeEventListener('DOMContentLoaded', onDomReady);
+  FxTooltipManager.destroyInstance();
 }
-

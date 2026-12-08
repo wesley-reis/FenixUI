@@ -45,9 +45,10 @@ document.body.appendChild(tip);</code></pre>
 			`,
 		},
 		{
-			title: "Independência de layout (overflow)",
-			html: `<p>A dica é renderizada numa <b>camada própria no <code>&lt;body&gt;</code></b> com <code>position: fixed</code>, então aparece inteira mesmo quando um ancestral tem <code>overflow: hidden</code> (card, container com scroll). A seta é reposicionada para apontar ao centro do alvo e a dica acompanha scroll/resize.</p>
-				<p>A diretiva <code>fx-tooltip</code> também <b>não altera</b> o elemento-alvo — não injeta <code>position</code> nem a bolha como filho —, mantendo ícones e botões exatamente na posição original.</p>`,
+			title: "Independência de layout (overflow e transform)",
+			html: `<p>O componente <b>e</b> a diretiva renderizam a bolha numa <b>camada única no <code>&lt;body&gt;</code></b> (<code>#fx-tooltip-layer</code>) com <code>position: fixed</code>. Por isso a dica aparece inteira mesmo quando um ancestral tem <code>overflow: hidden</code> — card, balão de chat, container com scroll — e não "descola" do alvo quando um ancestral usa <code>transform</code>, <code>filter</code>, <code>backdrop-filter</code>, <code>contain</code>, <code>content-visibility</code> ou <code>container-type</code>.</p>
+				<p>A dica <b>não altera</b> o elemento-alvo: não injeta <code>position</code> nem a bolha como filho, então ícones e botões ficam exatamente na posição original. A seta é reposicionada para apontar ao centro do alvo, a dica acompanha scroll/resize e troca de lado (<i>flip</i>) quando não há espaço.</p>
+				<p><b>Estilo:</b> como a bolha vive fora do Shadow DOM, <code>::part(bubble)</code> não se aplica mais — use as variáveis <code>--fx-tooltip-*</code> (tabela acima). Declará-las no próprio <code>&lt;fx-tooltip&gt;</code> (ou no elemento que recebe a diretiva) funciona: elas são copiadas para a bolha.</p>`,
 		},
 	],
 	initNote: "O componente <fx-tooltip> funciona automaticamente com o import. A diretiva (atributo fx-tooltip='texto') requer inicialização explícita: chame <code>defineFxTooltipDirective()</code> uma vez na aplicação para ativar o MutationObserver que observa elementos com o atributo fx-tooltip. O observer trabalha em lote (um passe por frame), então em listas dinâmicas um tooltip recém-inserido pode aparecer no frame seguinte. Para desligar a diretiva e liberar listeners, chame <code>destroyFxTooltipDirective()</code>.",
@@ -102,6 +103,59 @@ document.body.appendChild(tip);</code></pre>
 			type: `'top' | 'bottom' | 'left' | 'right'`,
 			default: "'top'",
 			desc: "Posição relativa ao alvo.",
+		},
+	],
+	slots: [
+		{
+			name: "padrão",
+			desc: "Elemento que dispara a dica (hover/foco). Na diretiva, a dica é aplicada no próprio elemento que tem o atributo.",
+		},
+	],
+	cssVars: [
+		{
+			name: "--fx-tooltip-max-width",
+			default: "320px",
+			desc: "Largura máxima da bolha. Pode ser declarada no <fx-tooltip> ou no elemento-alvo da diretiva.",
+		},
+		{
+			name: "--fx-tooltip-bg",
+			default: "var(--fx-text-default)",
+			desc: "Fundo da bolha (e da seta).",
+		},
+		{
+			name: "--fx-tooltip-color",
+			default: "var(--fx-surface-background)",
+			desc: "Cor do texto da dica.",
+		},
+		{
+			name: "--fx-tooltip-font-size",
+			default: "calc(var(--fx-font-size) - 2px)",
+			desc: "Tamanho da fonte.",
+		},
+		{
+			name: "--fx-tooltip-padding-x",
+			default: "var(--fx-space-md)",
+			desc: "Espaçamento horizontal interno.",
+		},
+		{
+			name: "--fx-tooltip-padding-y",
+			default: "var(--fx-space-xs)",
+			desc: "Espaçamento vertical interno.",
+		},
+		{
+			name: "--fx-tooltip-radius",
+			default: "var(--fx-radius-sm)",
+			desc: "Raio da borda da bolha.",
+		},
+		{
+			name: "--fx-tooltip-shadow",
+			default: "var(--fx-shadow-md)",
+			desc: "Sombra da bolha.",
+		},
+		{
+			name: "--fx-z-tooltip",
+			default: "1300",
+			desc: "Camada da dica (token global z.tooltip) — acima de modais (1100) e toasts (1200).",
 		},
 	],
 	directiveInfo: {
