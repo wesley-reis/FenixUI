@@ -97,6 +97,32 @@ describe('fx-select', () => {
     expect(opts[0].textContent).toBe('Opção B');
   });
 
+  it('searchable: busca ignora acentos (com ou sem acento)', () => {
+    const el = mount(
+      `<fx-select searchable>
+        <option value="sp">São Paulo</option>
+        <option value="bsb">Brasília</option>
+        <option value="acao">Ação</option>
+      </fx-select>`,
+    ) as any;
+    el.shadowRoot.querySelector('.trigger')!.click();
+
+    // O campo de busca é recriado a cada render: re-consulta o input a cada digitação.
+    const type = (term: string): string[] => {
+      const input = el.shadowRoot.querySelector('.search') as HTMLInputElement;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      return [...el.shadowRoot.querySelectorAll('.opt')].map(
+        (o: Element) => o.textContent ?? '',
+      );
+    };
+
+    expect(type('sao')).toEqual(['São Paulo']);      // sem acento → com acento
+    expect(type('ação')).toEqual(['Ação']);          // com acento continua valendo
+    expect(type('ACAO')).toEqual(['Ação']);          // caixa + acento
+    expect(type('brasilia')).toEqual(['Brasília']);
+  });
+
   it('disabled não abre o dropdown', () => {
     const el = mount(`<fx-select class="fx-select-host" disabled>${optionsHtml}</fx-select>`) as any;
     el.shadowRoot.querySelector('.trigger')!.click();

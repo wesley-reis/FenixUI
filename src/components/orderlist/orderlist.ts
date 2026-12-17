@@ -3,6 +3,7 @@ import { FX_EVENT } from '../../core/events';
 import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { esc } from '../../core/sanitize';
+import { normalizeSearch } from '../../core/search';
 
 export interface OrderListItem {
   [key: string]: unknown;
@@ -278,18 +279,15 @@ export class FxOrderList extends FxElement {
   }
 
   private _applyFilter(): void {
-    if (!this._filterValue) {
+    const q = normalizeSearch(this._filterValue);
+    if (!q) {
       this._filteredData = null;
       return;
     }
     const filterFields = this.filterBy.split(',').map(f => f.trim());
-    this._filteredData = this._data.filter(item => {
-      return filterFields.some(field => {
-        const value = item[field];
-        if (value == null) return false;
-        return String(value).toLowerCase().includes(this._filterValue.toLowerCase());
-      });
-    });
+    this._filteredData = this._data.filter(item =>
+      filterFields.some(field => normalizeSearch(item[field]).includes(q)),
+    );
   }
 
   private _getDisplayData(): OrderListItem[] {

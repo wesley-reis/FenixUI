@@ -4,7 +4,7 @@
  * Gerado a partir do split de src/docs/app.ts — edite aqui os metadados.
  */
 import type { ComponentDoc } from '../types';
-import { autofillSection, sizes } from '../shared';
+import { accentInsensitiveSearchSection, autofillSection, sizes } from '../shared';
 
 export const multiselectDoc: ComponentDoc = {
 	tag: "fx-multiselect",
@@ -15,6 +15,9 @@ export const multiselectDoc: ComponentDoc = {
 	extraSections: [
 		autofillSection(
 			'O campo de busca do <code>searchable</code> vive no Shadow DOM e já sai com <code>autocomplete="off"</code>.'
+		),
+		accentInsensitiveSearchSection(
+			'O campo <code>searchable</code> compara os rótulos das <code>&lt;option&gt;</code> ignorando acentos e caixa: <code>sao</code> encontra <b>São Paulo</b> e <code>parana</code> encontra <b>Paraná</b>.'
 		),
 	],
 	demoHtml: (a) =>

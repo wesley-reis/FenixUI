@@ -36,6 +36,25 @@ export function autofillSection(detail: string): { title: string; html: string }
   };
 }
 
+/**
+ * Seção de API "Busca sem acento".
+ *
+ * Os campos de pesquisa/filtro da lib normalizam o texto em `core/search.ts`
+ * (NFD + remoção de diacríticos + caixa baixa): "sao" encontra "São Paulo" e
+ * "acao" encontra "Ação", nos dois sentidos.
+ *
+ * `detail` é o texto específico do componente; a segunda linha traz a regra
+ * geral da comparação.
+ */
+export function accentInsensitiveSearchSection(detail: string): { title: string; html: string } {
+  return {
+    title: 'Busca sem acento',
+    html:
+      `<p>${detail}</p>` +
+      '<p>A comparação usa <code>normalizeSearch</code> (<b>NFD</b> + remoção de diacríticos + caixa baixa): digitar <code>sao</code> encontra <b>São Paulo</b> e <code>goiania</code> encontra <b>Goiânia</b> — e o contrário também vale. O texto original continua intacto na exibição; só a comparação é normalizada.</p>',
+  };
+}
+
 /** Formata HTML em múltiplas linhas com indentação para facilitar a leitura. */
 export const VOID_TAGS = /^(input|br|hr|img|meta|link)\b/i;
 export function formatHtml(src: string): string {

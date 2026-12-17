@@ -4,6 +4,7 @@ import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { pageRange } from '../../core/page-range';
 import { esc } from "../../core/sanitize";
+import { normalizeSearch } from "../../core/search";
 import { FENIX_ICON_BASE_CSS, fenixIconHtml } from '../../icons/base-css';
 import { loadFenixIconsFont } from '../../icons/font';
 import { renderCell } from "./expr";
@@ -719,25 +720,17 @@ export class FxTable extends FxElement {
 		let out = [...this._data];
 
 		for (const [field, term] of Object.entries(this.filters)) {
-			if (!term) continue;
-			const t = term.toLowerCase();
-			out = out.filter((r) =>
-				String(r[field] ?? "")
-					.toLowerCase()
-					.includes(t),
-			);
+			const t = normalizeSearch(term);
+			if (!t) continue;
+			out = out.filter((r) => normalizeSearch(r[field]).includes(t));
 		}
 
 		if (this.globalSearch) {
-			const t = this.globalSearch.toLowerCase();
+			const t = normalizeSearch(this.globalSearch);
 			const searchFields = this._getSearchFields();
 			out = out.filter((r) => {
 				const fields = searchFields.length ? searchFields : Object.keys(r);
-				return fields.some((f) =>
-					String(r[f] ?? "")
-						.toLowerCase()
-						.includes(t),
-				);
+				return fields.some((f) => normalizeSearch(r[f]).includes(t));
 			});
 		}
 

@@ -4,7 +4,7 @@
  * Gerado a partir do split de src/docs/app.ts — edite aqui os metadados.
  */
 import type { ComponentDoc } from '../types';
-import { autofillSection } from '../shared';
+import { accentInsensitiveSearchSection, autofillSection } from '../shared';
 
 export const picklistDoc: ComponentDoc = {
 	tag: "fx-picklist",
@@ -17,6 +17,9 @@ export const picklistDoc: ComponentDoc = {
 	extraSections: [
 		autofillSection(
 			'Os dois inputs de filtro (atributo <code>filter</code>) vivem no Shadow DOM e já saem com <code>autocomplete="off"</code>.'
+		),
+		accentInsensitiveSearchSection(
+			'Os dois filtros (<code>filter</code> + <code>filter-by</code>) ignoram acentos e caixa: <code>sao</code> encontra <b>São Paulo</b> e <code>brasilia</code> encontra <b>Brasília</b>.'
 		),
 	],
 	initNote: "Este componente recebe dados via atributos JSON (source='[...]', target='[...]'). O auto-import registra o elemento automaticamente. Se os dados não aparecerem ao usar innerHTML dinâmico, reinicialize via JavaScript: <code>document.querySelectorAll('fx-picklist').forEach(el => el.source = [...])</code>",

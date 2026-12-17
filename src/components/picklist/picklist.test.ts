@@ -107,6 +107,30 @@ describe('FxPickList', () => {
     expect(items.length).toBe(1);
   });
 
+  it('filtro da origem ignora acentos (com ou sem) e caixa', () => {
+    element.source = [{ label: 'São Paulo' }, { label: 'Rio de Janeiro' }, { label: 'Brasília' }];
+    element.filter = true;
+    const labels = (): (string | null)[] =>
+      [...element.shadowRoot!.querySelectorAll('.source-list .item-content')].map((n) => n.textContent);
+
+    element.sourceFilterValue = 'sao';       // sem acento → com acento
+    expect(labels()).toEqual(['São Paulo']);
+
+    element.sourceFilterValue = 'são';       // com acento continua valendo
+    expect(labels()).toEqual(['São Paulo']);
+
+    element.sourceFilterValue = 'BRASILIA';  // caixa baixa no dado
+    expect(labels()).toEqual(['Brasília']);
+  });
+
+  it('filtro do destino ignora acentos', () => {
+    element.target = [{ label: 'Minas Gerais' }, { label: 'Bahia' }];
+    element.filter = true;
+    element.targetFilterValue = 'MINAS';
+    const labels = [...element.shadowRoot!.querySelectorAll('.target-list .item-content')].map((n) => n.textContent);
+    expect(labels).toEqual(['Minas Gerais']);
+  });
+
   it('should emit move-to-target event', () => {
     element.source = [{ label: 'A' }];
     element.target = [];

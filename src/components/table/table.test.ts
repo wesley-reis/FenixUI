@@ -527,6 +527,53 @@ describe('fx-table — header, sort e toolbar', () => {
   });
 });
 
+/* ---- Busca tolerante a acentos ---- */
+
+describe('fx-table — busca ignora acentos', () => {
+  beforeEach(() => { document.body.innerHTML = ''; });
+
+  const DATA = [
+    { id: 1, nome: 'São Paulo', uf: 'SP' },
+    { id: 2, nome: 'Brasília', uf: 'DF' },
+    { id: 3, nome: 'Goiânia', uf: 'GO' },
+  ];
+
+  it('filtro da coluna encontra valor acentuado digitando sem acento', () => {
+    const el = mount(
+      `<fx-table><fx-column field="nome" header="Nome" filterable></fx-column><fx-column field="uf" header="UF"></fx-column></fx-table>`,
+      DATA,
+    );
+    const inp = el.shadowRoot!.querySelector('.filter[data-field="nome"]') as HTMLInputElement;
+    inp.value = 'sao';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const nomes = [...el.shadowRoot!.querySelectorAll('tbody tr td:first-child')].map((td) => td.textContent);
+    expect(nomes).toEqual(['São Paulo']);
+  });
+
+  it('busca global encontra valor acentuado digitando sem acento', () => {
+    const el = mount(
+      `<fx-table><template slot="toolbar"><input data-search-fields="nome"></template><fx-column field="nome" header="Nome"></fx-column><fx-column field="uf" header="UF"></fx-column></fx-table>`,
+      DATA,
+    );
+    const inp = el.shadowRoot!.querySelector('[data-search-fields]') as HTMLInputElement;
+    inp.value = 'goiania';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(el.shadowRoot!.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.shadowRoot!.textContent).toContain('Goiânia');
+  });
+
+  it('busca COM acento também encontra valor sem acento', () => {
+    const el = mount(
+      `<fx-table><template slot="toolbar"><input data-search-fields="nome"></template><fx-column field="nome" header="Nome"></fx-column></fx-table>`,
+      [{ id: 1, nome: 'Sao Paulo' }],
+    );
+    const inp = el.shadowRoot!.querySelector('[data-search-fields]') as HTMLInputElement;
+    inp.value = 'são';
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(el.shadowRoot!.querySelectorAll('tbody tr').length).toBe(1);
+  });
+});
+
 /* ---- Modo lazy (busca no servidor) ---- */
 
 describe('fx-table — modo lazy (busca no servidor)', () => {

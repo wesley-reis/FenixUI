@@ -4,7 +4,7 @@
  * Gerado a partir do split de src/docs/app.ts — edite aqui os metadados.
  */
 import type { ComponentDoc } from '../types';
-import { autofillSection } from '../shared';
+import { accentInsensitiveSearchSection, autofillSection } from '../shared';
 import { FX_CELL_FRAMEWORK_SECTIONS } from './table-cell-rules';
 
 export const tableDoc: ComponentDoc = {
@@ -371,6 +371,9 @@ export const tableDoc: ComponentDoc = {
 	extraSections: [
 		autofillSection(
 			'Os inputs da linha de filtros (<code>&lt;fx-column filterable&gt;</code>) vivem no Shadow DOM e já saem com <code>autocomplete="off"</code>. Atenção: os inputs que VOCÊ coloca dentro de <code>&lt;fx-toolbar&gt;</code> ficam no light DOM (são projetados por <code>&lt;slot&gt;</code>) — declare <code>autocomplete="off"</code> neles.'
+		),
+		accentInsensitiveSearchSection(
+			'A busca global da toolbar (<code>data-search-fields</code>) e os filtros por coluna (<code>&lt;fx-column filterable&gt;</code>) ignoram acentos e caixa: <code>goiania</code> encontra <b>Goiânia</b> e <code>sao</code> encontra <b>São Paulo</b>. Em <code>lazy</code> a comparação local não substitui a busca no servidor — o texto digitado segue no evento com o valor original.'
 		),
 		{
 			title: "Largura das colunas (atributo, CSS do app ou layout fixo)",
