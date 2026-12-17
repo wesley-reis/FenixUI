@@ -2,6 +2,7 @@
 import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { esc } from '../../core/sanitize';
+import { normalizeSearch } from '../../core/search';
 
 /**
  * <fx-multiselect> — Seleção múltipla .
@@ -487,8 +488,9 @@ export class FxMultiselect extends FxFormElement {
 
     const chips = opts.filter((o) => this.selected.has(o.value));
     const placeholder = this.getAttr('placeholder', 'Selecione…');
-    const filtered = search
-      ? opts.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    const term = normalizeSearch(search);
+    const filtered = term
+      ? opts.filter((o) => normalizeSearch(o.label).includes(term))
       : opts;
     // Limite de chips no trigger (max-chips, padrão 4; 0 = ilimitado): o
     // restante vira um chip "+N" — o trigger para de crescer com muitas

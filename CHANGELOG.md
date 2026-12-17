@@ -6,6 +6,17 @@ Histórico anterior à 1.2.0: [releases do GitHub](https://github.com/wesley-rei
 
 ## [Não lançado]
 
+### Corrigido
+
+- **Busca/filtro ignoram acentos e caixa em todos os componentes de pesquisa**:
+  digitar `sao` encontra **São Paulo** e `acao` encontra **Ação** — e o contrário
+  também vale. A comparação passou a usar um helper compartilhado
+  (`src/core/search.ts`: **NFD** + remoção de diacríticos + caixa baixa), aplicado
+  ao `fx-select` e `fx-multiselect` (`searchable`), `fx-autocomplete`, `fx-table`
+  (filtros por coluna **e** busca global da toolbar), `fx-orderlist` e
+  `fx-picklist`. O texto original continua intacto na exibição e um filtro só com
+  espaços volta a valer como "sem filtro".
+
 ### Adicionado
 
 - **Documentação · construtor de tema: preset exportado com TODAS as configurações**:

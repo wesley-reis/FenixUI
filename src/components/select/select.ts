@@ -2,6 +2,7 @@
 import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { esc } from '../../core/sanitize';
+import { normalizeSearch } from '../../core/search';
 
 /**
  * <fx-select> — Campo de seleção com dropdown customizado.
@@ -533,8 +534,9 @@ export class FxSelect extends FxFormElement {
     const selectedLabel = opts.find((o) => o.value === current)?.label ?? '';
     const placeholder = this.getAttr('placeholder', 'Selecione…');
 
-    const filtered = search
-      ? opts.filter((o) => o.label.toLowerCase().includes(search.toLowerCase()))
+    const term = normalizeSearch(search);
+    const filtered = term
+      ? opts.filter((o) => normalizeSearch(o.label).includes(term))
       : opts;
 
     this.setTemplate(`

@@ -46,6 +46,33 @@ describe('fx-autocomplete', () => {
     el.remove();
   });
 
+  it('filtra ignorando acentos (fonte acentuada, digitação sem acento)', async () => {
+    const el = document.createElement('fx-autocomplete') as any;
+    el.setAttribute('source', JSON.stringify(['São Paulo', 'Ceará', 'Rio de Janeiro']));
+    document.body.appendChild(el);
+    await Promise.resolve();
+    const input = el.shadowRoot!.querySelector('input') as HTMLInputElement;
+
+    input.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', cancelable: true }));
+    input.value = 'sao';
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+
+    const semAcento = el.shadowRoot!.textContent ?? '';
+    expect(semAcento).toContain('São Paulo');
+    expect(semAcento).not.toContain('Ceará');
+    expect(semAcento).not.toContain('Rio de Janeiro');
+
+    // Sem acento também encontra o valor acentuado (Ceará).
+    input.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertText', cancelable: true }));
+    input.value = 'ceara';
+    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', bubbles: true }));
+    const outroSentido = el.shadowRoot!.textContent ?? '';
+    expect(outroSentido).toContain('Ceará');
+    expect(outroSentido).not.toContain('Rio de Janeiro');
+
+    el.remove();
+  });
+
   it('emit-autofill aceita o valor externo (input/valueChange como edição)', async () => {
     const el = document.createElement('fx-autocomplete') as any;
     el.setAttribute('source', JSON.stringify(['São Paulo', 'Santos']));

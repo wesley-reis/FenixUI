@@ -3,6 +3,7 @@ import { FX_EVENT } from '../../core/events';
 import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { esc } from '../../core/sanitize';
+import { normalizeSearch } from '../../core/search';
 
 export interface PickListItem {
   [key: string]: unknown;
@@ -481,33 +482,27 @@ export class FxPickList extends FxElement {
   }
 
   private _applySourceFilter(): void {
-    if (!this._sourceFilterValue) {
+    const q = normalizeSearch(this._sourceFilterValue);
+    if (!q) {
       this._filteredSource = null;
       return;
     }
     const filterFields = this.filterBy.split(',').map(f => f.trim());
-    this._filteredSource = this._source.filter(item => {
-      return filterFields.some(field => {
-        const value = item[field];
-        if (value == null) return false;
-        return String(value).toLowerCase().includes(this._sourceFilterValue.toLowerCase());
-      });
-    });
+    this._filteredSource = this._source.filter(item =>
+      filterFields.some(field => normalizeSearch(item[field]).includes(q)),
+    );
   }
 
   private _applyTargetFilter(): void {
-    if (!this._targetFilterValue) {
+    const q = normalizeSearch(this._targetFilterValue);
+    if (!q) {
       this._filteredTarget = null;
       return;
     }
     const filterFields = this.filterBy.split(',').map(f => f.trim());
-    this._filteredTarget = this._target.filter(item => {
-      return filterFields.some(field => {
-        const value = item[field];
-        if (value == null) return false;
-        return String(value).toLowerCase().includes(this._targetFilterValue.toLowerCase());
-      });
-    });
+    this._filteredTarget = this._target.filter(item =>
+      filterFields.some(field => normalizeSearch(item[field]).includes(q)),
+    );
   }
 
   private _getDisplaySource(): PickListItem[] {

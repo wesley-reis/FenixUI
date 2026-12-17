@@ -4,7 +4,7 @@
  * Gerado a partir do split de src/docs/app.ts — edite aqui os metadados.
  */
 import type { ComponentDoc } from '../types';
-import { autofillSection } from '../shared';
+import { accentInsensitiveSearchSection, autofillSection } from '../shared';
 
 export const autocompleteDoc: ComponentDoc = {
 	tag: "fx-autocomplete",
@@ -15,6 +15,9 @@ export const autocompleteDoc: ComponentDoc = {
 	extraSections: [
 		autofillSection(
 			'O campo interno é <b>sempre</b> <code>autocomplete="off"</code> — regra fixa do componente (não há atributo para alterar). É por isso que este é o componente seguro para busca de nomes/usuários.'
+		),
+		accentInsensitiveSearchSection(
+			'O filtro da <code>source</code> ignora acentos e caixa: <code>colombia</code> encontra <b>Colômbia</b> e <code>sao</code> encontra <b>São Paulo</b>.'
 		),
 	],
 	demoHtml: (a) =>

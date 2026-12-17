@@ -70,6 +70,31 @@ describe('fx-multiselect', () => {
     expect(shadow().querySelector('.empty')?.textContent).toContain('Nada aqui');
   });
 
+  it('searchable: busca ignora acentos (com ou sem acento)', () => {
+    const el = mount(
+      `<fx-multiselect searchable>
+        <option value="sp">São Paulo</option>
+        <option value="rj">Rio de Janeiro</option>
+        <option value="bsb">Brasília</option>
+      </fx-multiselect>`,
+    ) as any;
+    (el.shadowRoot.querySelector('.trigger') as HTMLElement).click();
+
+    const type = (term: string): string[] => {
+      const input = el.shadowRoot.querySelector('.search') as HTMLInputElement;
+      input.value = term;
+      input.dispatchEvent(new Event('input'));
+      return [...el.shadowRoot.querySelectorAll('.opt')].map(
+        (o: Element) => o.textContent?.trim() ?? '',
+      );
+    };
+
+    expect(type('sao')).toEqual(['São Paulo']);
+    expect(type('são')).toEqual(['São Paulo']);
+    expect(type('brasilia')).toEqual(['Brasília']);
+    expect(type('RIO')).toEqual(['Rio de Janeiro']);
+  });
+
   it('abre/fecha o painel com o trigger e clique fora', () => {
     const el = mount(`<fx-multiselect>${opts}</fx-multiselect>`) as any;
     (el.shadowRoot.querySelector('.trigger') as HTMLElement).click();

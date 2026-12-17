@@ -4,6 +4,7 @@ import { createUserEditGuard } from '../../core/user-edit';
 import { css } from '../../core/css';
 import { defineElement } from '../../core/define';
 import { esc } from '../../core/sanitize';
+import { normalizeSearch } from '../../core/search';
 
 /**
  * <fx-autocomplete> — Campo de texto com sugestões filtradas.
@@ -187,8 +188,8 @@ export class FxAutocomplete extends FxFormElement {
 
     const openList = (): void => {
       if (!list) return;
-      const q = field.value.toLowerCase();
-      const matches = this.source.filter((s) => s.toLowerCase().includes(q)).slice(0, 8);
+      const q = normalizeSearch(field.value);
+      const matches = this.source.filter((s) => normalizeSearch(s).includes(q)).slice(0, 8);
       list.innerHTML = matches.length
         ? matches.map((m) => `<button type="button" class="opt" role="option" data-v="${esc(m)}">${esc(m)}</button>`).join('')
         : '<div class="empty">Nenhum resultado</div>';

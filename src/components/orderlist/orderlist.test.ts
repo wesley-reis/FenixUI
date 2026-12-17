@@ -142,6 +142,22 @@ describe('FxOrderList', () => {
     const listItems = element.shadowRoot!.querySelectorAll('.list-item');
     expect(listItems.length).toBe(1);
   });
+  it('filtro ignora acentos (com ou sem) e caixa', () => {
+    element.data = [{ label: 'São Paulo' }, { label: 'Rio de Janeiro' }, { label: 'Brasília' }];
+    element.filter = true;
+    const labels = (): (string | null)[] =>
+      [...element.shadowRoot!.querySelectorAll('.item-content')].map((n) => n.textContent);
+
+    element.filterValue = 'sao';       // sem acento → com acento
+    expect(labels()).toEqual(['São Paulo']);
+
+    element.filterValue = 'são';       // com acento continua valendo
+    expect(labels()).toEqual(['São Paulo']);
+
+    element.filterValue = 'BRASILIA';  // caixa baixa no dado
+    expect(labels()).toEqual(['Brasília']);
+  });
+
 it('should move multiple selected items one step up without jumping to top', () => {
     element.data = [{ label: 'A' }, { label: 'B' }, { label: 'C' }, { label: 'D' }, { label: 'E' }];
     element.selectionMode = 'multiple';
